@@ -46,6 +46,10 @@ import Testing
         let d = ToolSummary.detail(tool: "mcp__db__query", input: ["sql": "select 1\nfrom t", "limit": 5, "opts": ["a": 1]])
         #expect(d == "limit: 5\nsql: select 1")
         #expect(ToolSummary.detail(tool: "X", input: ["opts": ["a": 1]]) == nil)
+        // Claude's own "_approval" is not what the agent asked; the one value left stands alone.
+        let access = ToolSummary.detail(tool: "mcp__computer-use__request_access",
+                                        input: ["_approval": "app: up to 24 hours", "apps": ["com.example.app"], "reason": "Check the window"])
+        #expect(access == "Check the window")
     }
     @Test func roundTrip() throws {
         var e = AgentEvent(agent: "x", session: "1", kind: .toolStart, ts: Date(timeIntervalSince1970: 100), cwd: "/p")

@@ -64,13 +64,17 @@ public enum ToolSummary {
         if let c = commandString(input["command"] ?? input["cmd"]) { return c }
         if let p = (input["file_path"] ?? input["notebook_path"] ?? input["path"]) as? String { return p }
         if let u = input["url"] as? String { return u }
-        let lines = input.keys.sorted().compactMap { k -> String? in
+        // Keys starting with "_" are the agent app's own (Claude adds "_approval"), not what the agent asked.
+        let values = input.keys.sorted().filter { !$0.hasPrefix("_") }.compactMap { k -> (String, String)? in
             switch input[k] {
-            case let s as String where !s.isEmpty: return "\(k): \(firstLine(s))"
-            case let n as NSNumber: return "\(k): \(n)"
+            case let s as String where !s.isEmpty: return (k, firstLine(s))
+            case let n as NSNumber: return (k, "\(n)")
             default: return nil
             }
         }
+        // A single value speaks for itself; several are told apart by their keys.
+        if values.count == 1 { return String(values[0].1.prefix(600)) }
+        let lines = values.map { "\($0.0): \($0.1)" }
         return lines.isEmpty ? nil : String(lines.prefix(4).joined(separator: "\n").prefix(600))
     }
 
