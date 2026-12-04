@@ -3,8 +3,8 @@
 #   brew install --cask foundervoskres/vibenotch/vibenotch   (the full name: Homebrew trusts it at once)
 # `scripts/release.sh` fills in `version` and `sha256` for each release.
 cask "vibenotch" do
-  version "0.1.0"
-  sha256 "b2c65253c0aa446c036bd7049ada6e5f0b1fe62c1874b60bc11f9c1cf6f0a3b3"
+  version "0.1.1"
+  sha256 "86c55bfb2640776696a3ff82042d6a59230f80e8964d4a9afdfd5deb146b9fb1"
 
   url "https://github.com/foundervoskres/vibenotch/releases/download/v#{version}/VibeNotch-#{version}.zip"
   name "VibeNotch"
