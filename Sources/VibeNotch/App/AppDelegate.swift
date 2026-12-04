@@ -8,9 +8,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let system = SystemMonitor()
     let ports = PortsModel()
     let usage = ProcessMonitor()
+    let updates = Updates()
     let notch = NotchController()
     let processes = ProcessWatcher()
-    lazy var settings = SettingsWindowController(ui: notch.ui, shortcut: shortcut)
+    lazy var settings = SettingsWindowController(ui: notch.ui, shortcut: shortcut, updates: updates)
     /// ⌃` (or the user's own): opens and closes the panel, with the keyboard in it.
     let shortcut = PanelShortcut()
     var keyboard: PanelKeyboard?
@@ -78,7 +79,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         VibeNotchPaths.ensureSupportDirectory()
         if !qa { HookInstaller.refreshHelperIfInstalled() }
 
-        let model = AppModel(store: store, system: system, ports: ports, processes: usage, ui: notch.ui)
+        let model = AppModel(store: store, system: system, ports: ports, processes: usage, ui: notch.ui, updates: updates)
         keyboard = PanelKeyboard(model: model)
         keyboard?.onClose = { [weak self] restore in self?.closeUnlocked(restoreFocus: restore) }
         keyboard?.start()
@@ -164,6 +165,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             startDemo(demo.scenario, state: demo.state)
         } else {
             startSources()
+            // A newer VibeNotch: asked now and when the panel opens (at most every few hours).
+            updates.enabled = true
+            updates.check()
             // The mascot says hello: the notch opens its eyes for a moment, once per launch (before any notice).
             sayHello()
             connectHooks()
@@ -285,6 +289,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         system.start()
         ports.start()
         refreshSources()
+        updates.check()
     }
 
     /// Every opening starts with the rows closed. They close once the panel has gone: changed while it fades,

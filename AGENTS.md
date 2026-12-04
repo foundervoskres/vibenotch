@@ -80,5 +80,8 @@ process. When in doubt, choose the option with fewer parts.
   commit: the title says what changed for the user ("Fix: …" for a bug), the
   body says why in a line or two. Commits stay local and are pushed together
   with a release; its notes are a few plain lines drawn from those titles.
-- Privacy: nothing leaves the machine; no real user data in code, docs,
+  A release is notarized, and its cask is pushed before the release is
+  published: the update line in the panel sends Homebrew to it.
+- Privacy: nothing about the user leaves the machine (the one request is the
+  update check: the latest version's number); no real user data in code, docs,
   screenshots, tests or commit messages.

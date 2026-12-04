@@ -14,8 +14,10 @@ struct ExpandedContent: View {
         let tasks = model.store.shownTasks().count
         let showMac = !model.ports.ports.isEmpty || model.system.isBusy
         let macHeight = MacRow.height(open: ui.macOpen, ports: model.ports.ports.count, loads: MacRow.loadLines(model))
+        let update = model.updates.available != nil
         // The sections below keep their height; the list takes what is left, so the panel always fits.
         let below = (tasks > 0 ? ScheduleRow.height(model: model) + 10 : 0) + (showMac ? macHeight + 10 : 0)
+            + (update ? MacRow.lineHeight + 10 : 0)
         let room = Metrics.panelLimit - max(ui.notchHeight, 30) - 10 - below - 16
         VStack(alignment: .leading, spacing: 10) {
             Header(model: model, live: live)
@@ -30,6 +32,11 @@ struct ExpandedContent: View {
             if showMac {
                 Group { if live { MacRow(model: model) } else { Color.clear } }
                     .frame(height: macHeight, alignment: .top)
+            }
+            // Only when a newer VibeNotch is out.
+            if update {
+                Group { if live { UpdateRow(updates: model.updates) } else { Color.clear } }
+                    .frame(height: MacRow.lineHeight)
             }
         }
         .padding(.horizontal, 14 + ui.earRadius)

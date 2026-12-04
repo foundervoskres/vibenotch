@@ -11,7 +11,7 @@
   <b>The control panel for your coding agents. Right in the notch.</b><br>
   All your agents' chats in front of you — who's working, who's done,
   who needs you — and one click to act.<br>
-  <b>Zero setup. Zero permissions. Zero network.</b>
+  <b>Zero setup. Zero permissions. Zero tracking.</b>
 </p>
 
 <p align="center">
@@ -28,8 +28,8 @@ brew tap foundervoskres/vibenotch https://github.com/foundervoskres/vibenotch
 brew install --cask foundervoskres/vibenotch/vibenotch
 ```
 
-Install it and your chats are there. No macOS permissions, no account, and it never
-goes online: everything stays on your Mac. Free and open source. Works with Claude
+Install it and your chats are there. No macOS permissions, no account, no tracking:
+your chats never leave your Mac. Free and open source. Works with Claude
 and Codex today; more agents are coming.
 
 <p align="center">
@@ -161,6 +161,9 @@ Needs macOS 14 or later on Apple silicon. Best on a MacBook with a notch;
 elsewhere it lives in the menu bar. On first launch VibeNotch connects to
 Claude's hooks and says so once in the notch. Codex needs no setup.
 
+**Updates.** When a new version is out, a line at the bottom of the panel says
+so. **Update** installs it through Homebrew and starts VibeNotch again.
+
 **From source** (Xcode or just the Command Line Tools):
 
 ```sh
@@ -186,7 +189,10 @@ is already gone, leftover hook entries do nothing.
 
 ## Privacy
 
-- Everything stays on your Mac. No account, no network, no analytics.
+- Everything stays on your Mac. No account, no analytics.
+- Its only request: at launch and when the panel opens, at most every six hours,
+  it asks GitHub which version is the latest (one HEAD request, signed only
+  "VibeNotch"). Nothing about you or your chats is sent.
 - No macOS permissions: no Accessibility, Screen Recording or Full Disk Access.
 - The agents' apps are only read, never written to. VibeNotch keeps only a few
   view preferences of its own, such as the chats you hid.

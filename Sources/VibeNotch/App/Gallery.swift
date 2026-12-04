@@ -185,6 +185,7 @@ enum Gallery {
                     ui.macOpen = true
                 },
                 sample(t("Memory low", "Памяти мало"), "claude", memoryLow: true) { _, ui in ui.mode = .expanded },
+                sample(t("A newer VibeNotch is out", "Вышла новая VibeNotch"), "claude", update: "0.1.2") { _, ui in ui.mode = .expanded },
                 sample(t("No chats", "Нет чатов"), nil) { _, ui in ui.mode = .expanded },
                 sample(t("Earlier: the chats that left the list", "Ранее: чаты, ушедшие из списка"), "earlier") { _, ui in
                     ui.mode = .expanded
@@ -218,7 +219,7 @@ enum Gallery {
 
     /// A demo scenario in a store of its own; `setup` then puts it in the state shown. An event the
     /// scenario or `setup` raises is the one shown, as it would be.
-    private static func sample(_ name: String, _ scenario: String?, memoryLow: Bool = false,
+    private static func sample(_ name: String, _ scenario: String?, memoryLow: Bool = false, update: String? = nil,
                                _ setup: (SessionStore, NotchUIState) -> Void) -> Sample {
         let store = SessionStore(), ui = NotchUIState()
         let system = SystemMonitor(), ports = PortsModel(), usage = ProcessMonitor()
@@ -235,6 +236,7 @@ enum Gallery {
         setup(store, ui)
         stores.append(store)
         let model = AppModel(store: store, system: system, ports: ports, processes: usage, ui: ui)
+        if let update { model.updates.showDemo(update) }
         // It works like the real one: the Mac row opens, an event closes and comes back a moment later.
         model.toggleMac = { withAnimation(ui.spring) { ui.macOpen.toggle() } }
         let mode = ui.mode

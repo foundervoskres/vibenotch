@@ -28,10 +28,12 @@ final class SettingsModel {
     }
     let ui: NotchUIState
     let shortcut: PanelShortcut
+    let updates: Updates
 
-    init(ui: NotchUIState, shortcut: PanelShortcut) {
+    init(ui: NotchUIState, shortcut: PanelShortcut, updates: Updates) {
         self.ui = ui
         self.shortcut = shortcut
+        self.updates = updates
         reload()
     }
 
@@ -97,6 +99,14 @@ struct SettingsView: View {
                     HoppingMascot(shy: model.hideWhenSharing)
                     Text(Self.version + L.t("s.about")).font(.caption).foregroundStyle(.secondary)
                     Spacer()
+                    // A newer VibeNotch, as in the panel.
+                    if let v = model.updates.available {
+                        if model.updates.updating {
+                            Text(L.t("update.updating")).font(.caption).foregroundStyle(.secondary)
+                        } else {
+                            Button(L.t("update.button") + " " + v) { model.updates.update() }
+                        }
+                    }
                     Button(L.t("quit")) { NSApp.terminate(nil) }.keyboardShortcut("q")
                 }
             }
@@ -149,8 +159,8 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
     var onShow: (() -> Void)?
     var onClose: (() -> Void)?
 
-    init(ui: NotchUIState, shortcut: PanelShortcut) {
-        model = SettingsModel(ui: ui, shortcut: shortcut)
+    init(ui: NotchUIState, shortcut: PanelShortcut, updates: Updates) {
+        model = SettingsModel(ui: ui, shortcut: shortcut, updates: updates)
     }
 
     func windowWillClose(_ notification: Notification) {

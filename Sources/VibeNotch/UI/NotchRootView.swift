@@ -10,14 +10,17 @@ final class AppModel {
     let ports: PortsModel
     let processes: ProcessMonitor
     let ui: NotchUIState
+    let updates: Updates
     var openSettings: () -> Void = {}
     var togglePinned: () -> Void = {}
     var toggleMac: () -> Void = {}
     var openIsland: () -> Void = {}
     var closeIsland: () -> Void = {}
 
-    init(store: SessionStore, system: SystemMonitor, ports: PortsModel, processes: ProcessMonitor, ui: NotchUIState) {
+    init(store: SessionStore, system: SystemMonitor, ports: PortsModel, processes: ProcessMonitor, ui: NotchUIState,
+         updates: Updates? = nil) {
         self.store = store; self.system = system; self.ports = ports; self.processes = processes; self.ui = ui
+        self.updates = updates ?? Updates()
     }
 }
 
