@@ -76,5 +76,9 @@ process. When in doubt, choose the option with fewer parts.
   `make gallery` if you want to look over a UI change. QA checks only what the
   unit tests cannot: the real hook, the agents' files, what is drawn, memory.
   A test earns its place by guarding a rule that can still break.
+- History is public and kept as it is, never squashed. One finished piece per
+  commit: the title says what changed for the user ("Fix: …" for a bug), the
+  body says why in a line or two. Commits stay local and are pushed together
+  with a release; its notes are a few plain lines drawn from those titles.
 - Privacy: nothing leaves the machine; no real user data in code, docs,
-  screenshots or tests.
+  screenshots, tests or commit messages.
