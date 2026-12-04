@@ -90,9 +90,13 @@ enum Demo {
             for (agent, title, hours, reply) in [("claude-code", "Login bug", 1.0, "Fixed: the session expired too early."),
                                                  ("codex", "Offline sync", 2, "Sync works after a restart."),
                                                  ("claude-code", "Search ranking", 5, "Two options to choose from."),
+                                                 ("claude-code", "Ranking benchmarks", 4.9, "The new order wins on 8 of 10 queries."),
                                                  ("claude-code", "Dark theme", 20, "Colours moved to tokens."),
                                                  ("claude-code", "Invoice export", 21, "CSV and PDF both work.")] {
                 var st = AppChatState(agent: agent, sessionId: "e-\(title)", title: title, unread: false)
+                st.hostId = "local_e-\(title)"
+                // A sub-chat, started from the chat above it.
+                if title == "Ranking benchmarks" { st.parentHostId = "local_e-Search ranking" }
                 st.turnEndedAt = now.addingTimeInterval(-hours * 3600)
                 store.applyAppStates([st])
                 store.sessions["\(agent):e-\(title)"]?.lastReply = reply

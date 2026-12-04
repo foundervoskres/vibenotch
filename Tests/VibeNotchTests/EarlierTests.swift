@@ -24,6 +24,7 @@ import VibeNotchKit
     }
 
     func ids(_ list: [AgentSession]) -> [String] { list.map(\.sessionId) }
+    func ids(_ rows: [SessionStore.Row]) -> [String] { rows.map(\.session.sessionId) }
 
     @Test func chatsThatLeftTheListNewestFirst() {
         var run = state("run", hoursAgo: 3); run.scheduledTaskId = "sweep"
@@ -41,6 +42,25 @@ import VibeNotchKit
 
     @Test func atMostTen() {
         #expect(store((1...14).map { state("c\($0)", hoursAgo: Double($0)) }).earlier.count == 10)
+    }
+
+    /// A sub-chat stands under its chat, open, when both left the list; the ten are top-level chats only.
+    @Test func subChatsStandUnderTheirChat() {
+        func sub(_ sid: String, of parent: String, hoursAgo: Double) -> AppChatState {
+            var st = state(sid, hoursAgo: hoursAgo)
+            st.parentHostId = "local_\(parent)"
+            return st
+        }
+        // "smoke" left the list with its sub-chat; "live" is still listed, so its sub-chat stands on its own.
+        let store = store([state("smoke", hoursAgo: 7), sub("promo", of: "smoke", hoursAgo: 2), state("other", hoursAgo: 5),
+                           state("live", hoursAgo: 0.1), sub("side", of: "live", hoursAgo: 6)]
+                          + (1...12).map { state("c\($0)", hoursAgo: 8 + Double($0)) })
+        let rows = store.earlier
+        // The group goes by its latest chat: the sub-chat finished 2 h ago.
+        #expect(Array(ids(rows).prefix(4)) == ["smoke", "promo", "other", "side"])
+        #expect(rows.prefix(4).map(\.depth) == [0, 1, 0, 0])
+        #expect(rows.filter { $0.depth == 0 }.count == 10)
+        #expect(!rows.contains { $0.hasChildren })   // always open: nothing to fold
     }
 
     /// Hidden by mistake: it is here, and opening it puts it back by the usual rule.

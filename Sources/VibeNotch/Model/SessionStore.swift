@@ -209,14 +209,38 @@ final class SessionStore {
         return out
     }
 
-    /// Chats of the last day that left the list — read and quiet, or hidden by the user — newest first. Flat and
-    /// plain: they colour nothing and have no dot in the notch. Not listed: runs of scheduled tasks and subagents.
-    var earlier: [AgentSession] {
+    /// Chats of the last day that left the list — read and quiet, or hidden by the user — newest first, at most
+    /// ten top-level ones. A sub-chat stands under its chat when that one is here too, always open; otherwise on
+    /// its own. Plain: they colour nothing and have no dot in the notch. Not listed: runs of scheduled tasks.
+    var earlier: [Row] {
         let listed = Set(shown.map(\.key)), now = clock
-        return Array(sessions.values.filter { s in
-            !listed.contains(s.key) && isShown(s) && !s.archived && s.scheduledTask == nil && s.parentId == nil
+        let list = sessions.values.filter { s in
+            !listed.contains(s.key) && isShown(s) && !s.archived && s.scheduledTask == nil
                 && now.timeIntervalSince(s.lastActivityAt) < unreadLimit
-        }.sorted { $0.lastActivityAt > $1.lastActivityAt }.prefix(10))
+        }
+        let keys = Set(list.map(\.key))
+        var children: [String: [AgentSession]] = [:]
+        var roots: [AgentSession] = []
+        for s in list {
+            if let p = parentSession(of: s), keys.contains(p.key) { children[p.key, default: []].append(s) } else { roots.append(s) }
+        }
+        // A group goes by its latest chat, so a chat whose sub-chat just finished is not buried.
+        func latest(_ s: AgentSession, _ seen: Set<String>) -> Date {
+            (children[s.key] ?? []).filter { !seen.contains($0.key) }
+                .map { latest($0, seen.union([s.key])) }.reduce(s.lastActivityAt, max)
+        }
+        func newestFirst(_ l: [AgentSession]) -> [AgentSession] {
+            l.map { ($0, latest($0, [])) }.sorted { $0.1 > $1.1 }.map(\.0)
+        }
+        var out: [Row] = []
+        var placed = Set<String>()
+        func emit(_ s: AgentSession, _ depth: Int) {
+            guard placed.insert(s.key).inserted else { return }
+            out.append(Row(session: s, depth: depth))
+            for c in newestFirst(children[s.key] ?? []) { emit(c, depth + 1) }
+        }
+        for r in newestFirst(roots).prefix(10) { emit(r, 0) }
+        return Self.linked(out)
     }
 
     func session(_ key: String) -> AgentSession? { sessions[key] }

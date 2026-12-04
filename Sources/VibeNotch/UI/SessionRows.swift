@@ -46,9 +46,9 @@ struct SessionList: View {
                             ForEach(rows) { r in RowView(row: r, model: model, live: live, now: ctx.date).transition(.opacity) }
                             if !earlier.isEmpty { EarlierLine(model: model, live: live) }
                             if open {
-                                ForEach(earlier) { s in
-                                    SessionRow(session: s, model: model, live: live, now: ctx.date, earlier: true)
-                                        .id(s.key).transition(.opacity)
+                                ForEach(earlier) { r in
+                                    RowView(row: r, model: model, live: live, now: ctx.date, earlier: true)
+                                        .id(r.id).transition(.opacity)
                                 }
                             }
                         }
@@ -133,6 +133,8 @@ private struct RowView: View {
     let model: AppModel
     let live: Bool
     let now: Date
+    /// One of the chats that left the list (see `SessionRow.earlier`).
+    var earlier = false
     var body: some View {
         content
             .padding(.top, row.divided ? Metrics.groupGap : 0)
@@ -160,7 +162,7 @@ private struct RowView: View {
             ChildRow(status: st.status, text: st.status == .active ? st.activeText ?? st.text : st.text,
                      session: row.session, depth: row.depth, live: live, still: model.ui.reduceMotion)
         } else {
-            SessionRow(session: row.session, depth: row.depth, row: row, model: model, live: live, now: now)
+            SessionRow(session: row.session, depth: row.depth, row: row, model: model, live: live, now: now, earlier: earlier)
         }
     }
 

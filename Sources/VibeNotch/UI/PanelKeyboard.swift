@@ -29,7 +29,7 @@ final class PanelKeyboard {
     func handle(_ e: NSEvent) -> NSEvent? {
         switch e.keyCode {
         case 125, 126:   // ↓ ↑
-            let keys = model.store.selectableKeys + (model.ui.earlierOpen ? model.store.earlier.map(\.key) : [])
+            let keys = model.store.selectableKeys + (model.ui.earlierOpen ? model.store.earlier.map(\.session.key) : [])
             let next = SessionStore.step(keys, from: model.ui.selected, down: e.keyCode == 125)
             if next != model.ui.selected { model.ui.selected = next }
             return nil
