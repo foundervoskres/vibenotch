@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <!-- Notchi: the notch hanging from the top edge of the icon, its ears flaring into the edge -->
+  <path d="M129 -40 H895 V0 Q823 0 823 72 V298 Q823 534 587 534 H437 Q201 534 201 298 V72 Q201 0 129 0 Z" fill="#000"/>
+</svg>

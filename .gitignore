@@ -1,0 +1,19 @@
+# Build output
+.build/
+build/
+dist/
+DerivedData/
+*.zip
+
+# Xcode / SwiftPM local state
+.swiftpm/
+*.xcodeproj/
+*.xcworkspace/
+xcuserdata/
+*.xcuserstate
+
+# Local files that never belong in the repo
+.DS_Store
+*.log
+*.backup
+backups/

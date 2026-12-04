@@ -1,0 +1,100 @@
+import AppKit
+import Testing
+import VibeNotchKit
+@testable import VibeNotch
+
+/// "Earlier": the chats of the last day that left the list, read and quiet or hidden by the user.
+@MainActor
+@Suite struct EarlierTests {
+    let agent = AgentInfo.claude
+
+    func state(_ sid: String, hoursAgo: Double, unread: Bool = false) -> AppChatState {
+        var st = AppChatState(agent: agent, sessionId: sid, title: sid, unread: unread)
+        st.hostId = "local_\(sid)"
+        st.turnEndedAt = Date().addingTimeInterval(-hoursAgo * 3600)
+        return st
+    }
+
+    func store(_ states: [AppChatState]) -> SessionStore {
+        let store = SessionStore()
+        store.hidden = [:]
+        store.runningAgents = [agent]
+        store.applyAppStates(states)
+        return store
+    }
+
+    func ids(_ list: [AgentSession]) -> [String] { list.map(\.sessionId) }
+
+    @Test func chatsThatLeftTheListNewestFirst() {
+        var run = state("run", hoursAgo: 3); run.scheduledTaskId = "sweep"
+        var archived = state("archived", hoursAgo: 3); archived.archived = true
+        var helper = state("helper", hoursAgo: 3); helper.subagent = true
+        let store = store([state("old", hoursAgo: 5), state("fresh", hoursAgo: 0.1), state("late", hoursAgo: 2),
+                           state("unread", hoursAgo: 4, unread: true), state("ancient", hoursAgo: 30), run, archived, helper])
+        #expect(Set(ids(store.shown)) == ["fresh", "unread"])
+        #expect(ids(store.earlier) == ["late", "old"])
+        // They have no dot in the notch, and none are shown while their app is closed.
+        #expect(store.providerGroups.flatMap(\.dots).map(\.title) == ["unread"])
+        store.runningAgents = []
+        #expect(store.earlier.isEmpty)
+    }
+
+    @Test func atMostTen() {
+        #expect(store((1...14).map { state("c\($0)", hoursAgo: Double($0)) }).earlier.count == 10)
+    }
+
+    /// Hidden by mistake: it is here, and opening it puts it back by the usual rule.
+    @Test func aHiddenChatComesBackWhenOpened() {
+        let store = store([state("fresh", hoursAgo: 0.1)])
+        let s = store.sessions["\(agent):fresh"]!
+        store.hide(s)
+        #expect(store.shown.isEmpty)
+        #expect(ids(store.earlier) == ["fresh"])
+        store.markSeen(s)
+        #expect(ids(store.shown) == ["fresh"])
+        #expect(store.earlier.isEmpty)
+    }
+
+    /// Merely opening an old chat is no activity: Claude moves `lastActivityAt` and, for a command cut off with
+    /// the previous process, queues a notice that starts no turn. A finished command's notice does start one.
+    @Test func openingAnOldChatIsNoActivity() {
+        let now = Date().timeIntervalSince1970 * 1000
+        func record(_ sid: String, turnHoursAgo h: Double, openedMinutesAgo m: Double) -> AppChatState {
+            ClaudeChatStateSource.state(Data("""
+            {"cliSessionId":"\(sid)","sessionId":"local_\(sid)","title":"\(sid)","createdAt":\(now - 9e8),
+             "lastTurnEdgeAt":\(now - h * 3.6e6),"lastFocusedAt":\(now - m * 6e4),"lastActivityAt":\(now - m * 6e4)}
+            """.utf8))!
+        }
+        let store = store([record("days", turnHoursAgo: 96, openedMinutesAgo: 1), record("five", turnHoursAgo: 5, openedMinutesAgo: 1),
+                           record("two", turnHoursAgo: 2, openedMinutesAgo: 60)])
+        #expect(store.shown.isEmpty)
+        #expect(ids(store.earlier) == ["two", "five"])
+
+        let src = ClaudeSource(deliver: { _, _ in }, deliverRegistry: { _, _ in })
+        let ts = ISO8601DateFormatter().string(from: Date())
+        func notice(_ status: String) -> [AgentEvent] {
+            [#"{"type":"queue-operation","operation":"enqueue","timestamp":"\#(ts)","sessionId":"five","content":"<task-notification>\n<task-id>b1</task-id>\n<status>\#(status)</status>\n</task-notification>"}"#,
+             #"{"type":"queue-operation","operation":"dequeue","timestamp":"\#(ts)","sessionId":"five"}"#]
+                .flatMap { src.parse(Data($0.utf8), session: "five") }
+        }
+        store.hide(store.sessions["\(agent):five"]!)
+        for e in notice("stopped") { store.apply(e) }
+        #expect(store.shown.isEmpty)
+        #expect(ids(store.earlier) == ["two", "five"])
+        #expect(notice("completed").map(\.kind) == [.taskEnd, .turnStart])
+    }
+
+    /// ↑↓ go on into the opened list, not into a closed one.
+    @Test func arrowsReachTheOpenedList() {
+        let store = store([state("fresh", hoursAgo: 0.1), state("old", hoursAgo: 5)])
+        let ui = NotchUIState()
+        let kb = PanelKeyboard(model: AppModel(store: store, system: SystemMonitor(), ports: PortsModel(), processes: ProcessMonitor(), ui: ui))
+        let down = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: 0, context: nil,
+                                    characters: "", charactersIgnoringModifiers: "", isARepeat: false, keyCode: 125)!
+        for _ in 0..<2 { _ = kb.handle(down) }
+        #expect(ui.selected == "\(agent):fresh")
+        ui.earlierOpen = true
+        _ = kb.handle(down)
+        #expect(ui.selected == "\(agent):old")
+    }
+}
