@@ -56,6 +56,23 @@ import Testing
         c.collapse()
     }
 
+    /// The words come after the shape has grown and go before it shrinks; opened and closed at once, they never
+    /// come in with the panel closed. The glass goes once it has shrunk back into the notch.
+    @Test func wordsFollowTheShape() async {
+        guard let (c, _) = controller() else { return }
+        c.expand()
+        #expect(!c.ui.contentIn)
+        await wait(0.2)
+        #expect(c.ui.contentIn)
+        c.collapse()
+        #expect(!c.ui.contentIn)
+        c.expand()
+        c.collapse()
+        await wait(0.8)
+        #expect(!c.ui.contentIn)
+        #expect(!c.ui.glassOpen)
+    }
+
     /// A section closes and the panel ends above the pointer: it stays until the pointer leaves where it was.
     @Test func aPanelThatGotShorterUnderThePointerStays() async {
         guard let (c, f) = controller() else { return }

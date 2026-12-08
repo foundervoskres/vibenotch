@@ -12,6 +12,12 @@ final class NotchUIState {
     var mode: Mode = .collapsed
     /// While the panel is open: an event shown in its notch, which grows into it as it does when closed.
     var panelEvent = false
+    /// The words of the open panel or of an event: they come once the shape has almost grown, and go before it
+    /// shrinks (an opacity on content already in place, never a transition with an animation of its own).
+    var contentIn = true
+    /// The glass look: the glass of the open panel or an event is on screen from its opening until it has shrunk
+    /// back into the notch (a glass kept under the closed notch holds tens of MB).
+    var glassOpen = false
     var placement: Placement = .notch
     var island: Island?
     /// The time the event on screen has left (its close button shows it).
@@ -115,6 +121,10 @@ final class NotchController: NSObject {
     /// The panel window (`make qa` sends it keys and captures it).
     var window: NSPanel { panel }
     private var collapseWork: DispatchWorkItem?
+    /// Brings the words in once the shape has almost grown.
+    private var revealWork: DispatchWorkItem?
+    /// Takes the glass away once it has shrunk back into the notch.
+    private var glassWork: DispatchWorkItem?
     /// Runs only while the panel is open unlocked (see `syncLeaveCheck`).
     private var leaveCheck: DispatchSourceTimer?
     /// Ends the event on screen when its clock runs out.
@@ -189,7 +199,7 @@ final class NotchController: NSObject {
 
     func setPlacement(_ p: NotchUIState.Placement) {
         if ui.placement != p {
-            if ui.isExpanded { takeBackPanelEvent(); ui.mode = .collapsed; onCollapse?() }
+            if ui.isExpanded { takeBackPanelEvent(); ui.mode = .collapsed; ui.glassOpen = false; onCollapse?() }
             ui.placement = p
         }
         if p == .menubar {
@@ -290,6 +300,34 @@ final class NotchController: NSObject {
         }
     }
 
+    /// The words come in a moment after the shape starts to grow: by then it has almost reached its size.
+    private func reveal() {
+        revealWork?.cancel()
+        let w = DispatchWorkItem { [weak self] in
+            guard let self, self.ui.mode != .collapsed else { return }
+            withAnimation(self.ui.reduceMotion ? .easeInOut(duration: 0.15) : .easeOut(duration: 0.15)) { self.ui.contentIn = true }
+        }
+        revealWork = w
+        DispatchQueue.main.asyncAfter(deadline: .now() + (ui.reduceMotion ? 0 : 0.08), execute: w)
+    }
+
+    /// The glass goes once it has shrunk back into the notch (the spring has settled by then).
+    private func releaseGlass() {
+        glassWork?.cancel()
+        let w = DispatchWorkItem { [weak self] in
+            guard let self, self.ui.mode == .collapsed else { return }
+            self.ui.glassOpen = false
+        }
+        glassWork = w
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6, execute: w)
+    }
+
+    /// The words go first, quickly; the shape then shrinks back into the notch.
+    private func hideContent() {
+        revealWork?.cancel(); revealWork = nil
+        withAnimation(.easeIn(duration: 0.07)) { ui.contentIn = false }
+    }
+
     /// The event in the open panel's notch, in screen coordinates.
     private func eventRect() -> NSRect {
         guard let screen else { return .zero }
@@ -329,8 +367,11 @@ final class NotchController: NSObject {
         rectUnderPointer = nil
         withAnimation(ui.spring) {
             if locking { ui.pinned = true }
+            ui.contentIn = false
+            ui.glassOpen = true
             ui.mode = .expanded
         }
+        reveal()
         panel.ignoresMouseEvents = frozen
         syncLeaveCheck()
         onExpand?()
@@ -367,10 +408,12 @@ final class NotchController: NSObject {
         guard ui.isExpanded, unlocking || !ui.pinned, !debugHold, NSApp.modalWindow == nil else { return }
         Stats.add("mode.collapsed")
         takeBackPanelEvent()
+        hideContent()
         withAnimation(ui.spring) {
             if unlocking { ui.pinned = false }
             ui.mode = .collapsed
         }
+        releaseGlass()
         panel.ignoresMouseEvents = frozen || !shapeRect().contains(pointer())
         syncLeaveCheck()
         onCollapse?()
@@ -380,7 +423,9 @@ final class NotchController: NSObject {
     func stepAside() {
         guard ui.isExpanded else { return }
         takeBackPanelEvent()
+        hideContent()
         withAnimation(ui.spring) { ui.mode = .collapsed }
+        releaseGlass()
         panel.ignoresMouseEvents = true
         syncLeaveCheck()
         onCollapse?()
@@ -461,7 +506,12 @@ final class NotchController: NSObject {
         ui.islandClock = clock
         if ui.mode == .collapsed {
             Stats.add("mode.island")
-            withAnimation(i.isFace ? ui.faceSpring : ui.spring) { ui.mode = .island }
+            withAnimation(i.isFace ? ui.faceSpring : ui.spring) {
+                ui.contentIn = i.isFace   // the mascot's face comes with its chin
+                if !i.isFace { ui.glassOpen = true }
+                ui.mode = .island
+            }
+            if !i.isFace { reveal() }
         } else {
             Stats.add("mode.panelEvent")
             withAnimation(ui.spring) { ui.panelEvent = true }
@@ -506,7 +556,10 @@ final class NotchController: NSObject {
         } else {
             let p = pointer()
             if hovered || shapeRect().contains(p) { holdUntilExit = true }
-            withAnimation(ui.island?.isFace == true ? ui.faceSpring : ui.spring) { ui.mode = .collapsed }
+            let face = ui.island?.isFace == true
+            if !face { hideContent() }
+            withAnimation(face ? ui.faceSpring : ui.spring) { ui.mode = .collapsed }
+            releaseGlass()
             panel?.ignoresMouseEvents = frozen || !shapeRect().contains(p)
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { self.showNextIsland() }

@@ -33,16 +33,23 @@ struct NotchRootView: View {
         let ui = model.ui
         ZStack(alignment: .top) {
             Silhouette(ui: ui)
+            // The glass look: the glass of the open panel or an event grows out of the notch with the spring (it
+            // comes in notch-sized) and shrinks back into it; then it goes (`glassOpen`), under the black notch.
+            if ui.glass, ui.glassOpen, !ui.showsFace {
+                let closed = GlassShape(size: CGSize(width: ui.collapsedWidth, height: ui.notchHeight), radius: 10, top: ui.earRadius)
+                let now = ui.mode == .collapsed ? closed
+                    : GlassShape(size: ui.shapeSize, radius: ui.isExpanded ? 32 : 20, top: ui.earRadius)
+                Color.clear.transition(.modifier(active: closed, identity: now))
+            }
 
             // Content layers are inserted/removed with opacity transitions. Animating the opacity of a
             // persistent subtree makes the renderer rasterise it offscreen every frame, and CoreGraphics
             // then caches glyphs for each frame's sub-pixel offset — memory grows with every open/close.
-            // On the glass look, the glass is the background of the content itself: one view, inserted and
-            // removed by the mode, so glass and content can never be on screen without each other.
+            // Their words fade in and out once, on the content inserted for this opening only (`contentIn`).
             if ui.mode == .island {
                 IslandContent(model: model)
                     .frame(width: ui.islandWidth, height: ui.islandHeight, alignment: .top)
-                    .background { if ui.glass && !ui.showsFace { GlassLayer(shape: NotchShape(topRadius: ui.earRadius, bottomRadius: 20)) } }
+                    .opacity(ui.contentIn ? 1 : 0)
                     .transition(.opacity)
             }
             // The closed notch stays black on the glass look, over the glass that grows out of it. Not under the
@@ -65,7 +72,7 @@ struct NotchRootView: View {
                 ExpandedContent(model: model, live: true)
                     .frame(width: ui.expandedOuterWidth)
                     .fixedSize(horizontal: false, vertical: true)
-                    .background { if ui.glass { GlassLayer(shape: NotchShape(topRadius: ui.earRadius, bottomRadius: 32)) } }
+                    .opacity(ui.contentIn ? 1 : 0)
                     .transition(.opacity)
             }
 
@@ -130,6 +137,18 @@ private struct Silhouette: View {
             .fill(Color.black)
             .frame(width: size.width, height: size.height)
             .shadow(color: .black.opacity(black && ui.mode != .collapsed ? 0.45 : 0), radius: 18, y: 8)
+    }
+}
+
+/// The glass of the open panel or an event at a size: notch-sized it is closed (see its transition above).
+private struct GlassShape: ViewModifier {
+    let size: CGSize
+    let radius: CGFloat
+    let top: CGFloat
+    func body(content: Content) -> some View {
+        content
+            .frame(width: size.width, height: size.height)
+            .background(GlassLayer(shape: NotchShape(topRadius: top, bottomRadius: radius)))
     }
 }
 
