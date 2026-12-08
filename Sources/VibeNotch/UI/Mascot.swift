@@ -31,6 +31,8 @@ struct Mascot: View {
         .compositingGroup()
         .frame(width: width, height: width * 534 / 766)
         .overlay(alignment: .top) { if dressed, let h = Holiday.now { HolidayHat(holiday: h, width: width) } }
+        // The hat takes its room in the layout: the mascot and its hat are centred as one.
+        .padding(.top, dressed && Holiday.now != nil ? HolidayHat.rise(width) : 0)
         .accessibilityHidden(true)
     }
 }
@@ -167,6 +169,9 @@ enum Holiday {
 private struct HolidayHat: View {
     let holiday: Holiday
     let width: CGFloat
+
+    /// How far the hat stands above the mascot's top edge.
+    static func rise(_ width: CGFloat) -> CGFloat { width * 0.62 * 0.62 * 0.78 }
 
     var body: some View {
         let w = width * 0.62, h = w * 0.62
