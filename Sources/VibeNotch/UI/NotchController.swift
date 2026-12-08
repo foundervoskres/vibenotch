@@ -76,7 +76,10 @@ final class NotchUIState {
     /// Where dots are, as x ranges inside the collapsed shape (set by the view).
     var dotZones: [ClosedRange<CGFloat>] = []
     var collapsedWidth: CGFloat { providerCount > 0 ? notchWidth + 2 * wingWidth + 2 * earRadius : notchWidth }
-    var islandWidth: CGFloat { island?.isFace == true ? collapsedWidth : max(collapsedWidth, notchWidth + 2 * islandWingWidth + 2 * earRadius) }
+    /// The face's chin is as wide as the notch itself below its ears: narrower, it shows as a step under the cutout.
+    var islandWidth: CGFloat {
+        max(collapsedWidth, notchWidth + 2 * earRadius + (island?.isFace == true ? 0 : 2 * islandWingWidth))
+    }
     /// The mascot's face under the closed notch (hello, goodbye): black on every look, one with the notch.
     var showsFace: Bool { mode == .island && island?.isFace == true }
     /// Measured height of the event under the notch (a permission request grows with its command).
