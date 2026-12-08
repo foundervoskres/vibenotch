@@ -303,7 +303,3 @@ private struct GalleryCell: View {
         .frame(maxWidth: .infinity)
     }
 }
-
-private final class FlippedView: NSView {
-    override var isFlipped: Bool { true }
-}

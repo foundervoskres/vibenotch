@@ -10,6 +10,9 @@ final class MenuBarController: NSObject {
     private var dropdown: NSPanel?
     private var monitors: [Any] = []
     private var repositionTries = 0
+    private var shrinkWork: DispatchWorkItem?
+    /// The content's height, as SwiftUI lays it out (0 until it has).
+    private var contentHeight: CGFloat = 0
     private let model: AppModel
     var onOpen: (() -> Void)?
     var onClose: (() -> Void)?
@@ -120,11 +123,9 @@ final class MenuBarController: NSObject {
     /// Under the item, clamped to its screen; called on open, when the content's height changes
     /// and when screens change (the panel follows the item).
     func reposition() {
-        guard let panel = dropdown, let button = item?.button, let buttonWindow = button.window,
-              let content = panel.contentView else { return }
-        content.layoutSubtreeIfNeeded()
-        let size = content.fittingSize
-        guard size.width > 0, size.height > 0 else { return }
+        guard let panel = dropdown, let button = item?.button, let buttonWindow = button.window else { return }
+        let size = CGSize(width: model.ui.expandedOuterWidth, height: contentHeight)
+        guard size.height > 0 else { return }
         let anchor = buttonWindow.convertToScreen(button.convert(button.bounds, to: nil))
         let screen = buttonWindow.screen ?? NSScreen.main
         // Right after creation the item's window is not in the menu bar yet: wait until it is.
@@ -138,7 +139,23 @@ final class MenuBarController: NSObject {
         if let vf = screen?.visibleFrame { x = min(max(x, vf.minX + 8), vf.maxX - size.width - 8) }
         // Just under the menu bar: never covers it.
         let top = min(anchor.minY, screen?.visibleFrame.maxY ?? anchor.minY) - 6
-        panel.setFrame(NSRect(x: x, y: top - size.height, width: size.width, height: size.height), display: true)
+        let frame = NSRect(x: x, y: top - size.height, width: size.width, height: size.height)
+        // The content's view keeps one size, as tall as the screen, at the panel's top: the panel only shows
+        // its top part. Resized with the panel, SwiftUI would first draw the old content at its new bottom.
+        if let host = panel.contentView?.subviews.first {
+            let tall = max(size.height, screen?.visibleFrame.height ?? size.height)
+            if host.frame.size != CGSize(width: size.width, height: tall) { host.frame = NSRect(x: 0, y: 0, width: size.width, height: tall) }
+        }
+        // The content keeps to the top and its height follows the spring: the panel grows at once and
+        // shrinks once the rows have closed, so it never cuts them off.
+        shrinkWork?.cancel()
+        if panel.isVisible, frame.height < panel.frame.height - 0.5 {
+            let w = DispatchWorkItem { [weak panel] in panel?.setFrame(frame, display: true) }
+            shrinkWork = w
+            DispatchQueue.main.asyncAfter(deadline: .now() + (model.ui.reduceMotion ? 0.2 : 0.45), execute: w)
+        } else {
+            panel.setFrame(frame, display: true)
+        }
     }
 
     /// The shortcut: the same dropdown as a click, locked; the caller gives it the keyboard.
@@ -157,10 +174,12 @@ final class MenuBarController: NSObject {
     }
 
     func close() {
+        shrinkWork?.cancel()
         monitors.forEach { NSEvent.removeMonitor($0) }
         monitors = []
         guard let panel = dropdown, panel.isVisible else { return }
         panel.orderOut(nil)
+        contentHeight = 0
         dropdown = nil   // nothing hidden keeps observing and rendering; it is built again on open
         model.ui.mode = .collapsed
         onClose?()
@@ -178,13 +197,20 @@ final class MenuBarController: NSObject {
         p.isReleasedWhenClosed = false
         p.animationBehavior = .none
         p.sharingType = hideFromCapture ? .none : .readOnly
-        let v = FirstClickHostingView(rootView: MenuDropdown(model: model) { [weak self] in
-            DispatchQueue.main.async { self?.reposition() }
+        let v = FirstClickHostingView(rootView: MenuDropdown(model: model) { [weak self] h in
+            DispatchQueue.main.async { self?.contentHeight = h; self?.reposition() }
         })
-        v.sizingOptions = [.intrinsicContentSize]
-        p.contentView = v
+        v.sizingOptions = []   // the panel is sized by `reposition`, under the item
+        let box = FlippedView()
+        box.addSubview(v)
+        p.contentView = box
         return p
     }
+}
+
+/// Its subviews are laid out from the top.
+final class FlippedView: NSView {
+    override var isFlipped: Bool { true }
 }
 
 /// Lets clicks reach the status item button underneath.
@@ -253,7 +279,7 @@ struct MenuBarGroups: View {
 struct MenuDropdown: View {
     let model: AppModel
     /// The content's height changed (rows came or went): the panel resizes to fit.
-    var onResize: () -> Void = {}
+    var onResize: (CGFloat) -> Void = { _ in }
     var body: some View {
         ExpandedContent(model: model, live: true)
             .padding(.top, 10)
@@ -264,7 +290,10 @@ struct MenuDropdown: View {
                 if model.ui.glass { GlassLayer(shape: shape) } else { shape.fill(Color.black) }
             }
             .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-            .background(GeometryReader { g in Color.clear.onChange(of: g.size.height) { _, _ in onResize() } })
+            .background(GeometryReader { g in
+                Color.clear.onAppear { onResize(g.size.height) }.onChange(of: g.size.height) { _, h in onResize(h) }
+            })
             .environment(\.colorScheme, .dark)
+            .frame(maxHeight: .infinity, alignment: .top)   // in a taller panel (it shrinks later), at its top
     }
 }
