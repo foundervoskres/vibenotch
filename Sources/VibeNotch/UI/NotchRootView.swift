@@ -45,17 +45,11 @@ struct NotchRootView: View {
                     .background { if ui.glass && !ui.showsFace { GlassLayer(shape: NotchShape(topRadius: ui.earRadius, bottomRadius: 20)) } }
                     .transition(.opacity)
             }
-            // The closed notch stays black on the glass look, over the glass that grows out of it; with the
-            // eyes peeking out, its chin too.
+            // The closed notch stays black on the glass look, over the glass that grows out of it.
             if ui.glass {
                 NotchShape(topRadius: ui.earRadius, bottomRadius: 10)
                     .fill(Color.black)
-                    .frame(width: ui.collapsedWidth, height: ui.mode == .collapsed ? ui.shapeSize.height : ui.notchHeight)
-            }
-            if ui.mode == .collapsed, let look = ui.peek {
-                PeekingEyes(look: look, notchHeight: ui.notchHeight)
-                    .frame(width: ui.collapsedWidth, height: ui.notchHeight + MascotFace.chin)
-                    .transition(.opacity)
+                    .frame(width: ui.collapsedWidth, height: ui.notchHeight)
             }
 
             // Invisible twin that is laid out but never drawn: the expanded height is known before opening.

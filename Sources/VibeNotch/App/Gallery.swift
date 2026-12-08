@@ -114,10 +114,6 @@ enum Gallery {
                 sample(t("One provider", "Один провайдер"), "claude") { _, _ in },
                 sample(t("Two providers", "Два провайдера"), "both") { _, _ in },
                 sample(t("Claude in front", "Claude впереди"), "open") { _, _ in },
-                // No chats, the pointer just under the notch: the eyes peek out and look at it.
-                sample(t("Pointer under the empty notch: eyes peek out", "Курсор под пустой чёлкой: глаза выглядывают"), nil) { store, ui in
-                    store.runningAgents = []; ui.peek = 0.4
-                },
                 sample(t("Many chats: the dots that fit", "Много чатов: сколько точек влезает"), "many") { store, _ in
                     for i in 0..<5 {
                         var e = AgentEvent(agent: "claude-code", session: "m\(i)", kind: .turnStart, ts: now, cwd: "/tmp/p\(i)")

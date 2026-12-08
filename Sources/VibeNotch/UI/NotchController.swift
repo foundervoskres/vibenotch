@@ -70,8 +70,6 @@ final class NotchUIState {
     /// Where dots are, as x ranges inside the collapsed shape (set by the view).
     var dotZones: [ClosedRange<CGFloat>] = []
     var collapsedWidth: CGFloat { providerCount > 0 ? notchWidth + 2 * wingWidth + 2 * earRadius : notchWidth }
-    /// The empty notch with the pointer just under it: where the peeking eyes look (-1…1); nil, not peeking.
-    var peek: CGFloat?
     var islandWidth: CGFloat { island?.isFace == true ? collapsedWidth : max(collapsedWidth, notchWidth + 2 * islandWingWidth + 2 * earRadius) }
     /// The mascot's face under the closed notch (hello, goodbye): black on every look, one with the notch.
     var showsFace: Bool { mode == .island && island?.isFace == true }
@@ -89,7 +87,7 @@ final class NotchUIState {
 
     var shapeSize: CGSize {
         switch mode {
-        case .collapsed: return CGSize(width: collapsedWidth, height: notchHeight + (peek == nil ? 0 : MascotFace.chin))
+        case .collapsed: return CGSize(width: collapsedWidth, height: notchHeight)
         case .island: return CGSize(width: islandWidth, height: islandHeight)
         case .expanded: return CGSize(width: expandedOuterWidth, height: expandedHeight)
         }
@@ -117,8 +115,6 @@ final class NotchController: NSObject {
     /// The panel window (`make qa` sends it keys and captures it).
     var window: NSPanel { panel }
     private var collapseWork: DispatchWorkItem?
-    /// The eyes peek out only once the pointer stays under the empty notch for a moment.
-    private var peekWork: DispatchWorkItem?
     /// Runs only while the panel is open unlocked (see `syncLeaveCheck`).
     private var leaveCheck: DispatchSourceTimer?
     /// Ends the event on screen when its clock runs out.
@@ -224,9 +220,7 @@ final class NotchController: NSObject {
     /// The current silhouette in screen coordinates.
     private func shapeRect(margin: CGFloat = 0) -> NSRect {
         guard let screen else { return .zero }
-        var s = ui.shapeSize
-        // The peeking eyes' chin is only a look: the pointer under it neither opens the panel nor loses its clicks.
-        if ui.mode == .collapsed, ui.peek != nil { s.height = ui.notchHeight }
+        let s = ui.shapeSize
         let f = screen.frame
         return NSRect(x: f.midX - s.width / 2, y: topY - s.height, width: s.width, height: s.height)
             .insetBy(dx: -margin, dy: -margin)
@@ -243,7 +237,6 @@ final class NotchController: NSObject {
     func pointerMoved(to p: NSPoint) {
         // Cheap exit for the common case: pointer far below the notch area.
         if ui.placement == .menubar { return }
-        updatePeek(p)
         if !ui.isExpanded, p.y < topY - 120 {
             if !panel.ignoresMouseEvents { panel.ignoresMouseEvents = true }
             // Left an event it was pointing at in one quick move: its time runs at full speed again.
@@ -297,34 +290,6 @@ final class NotchController: NSObject {
         }
     }
 
-    /// No chats in the notch: the pointer resting just under it (not merely passing by to a tab below) makes
-    /// the eyes peek out and follow it. Steps of 0.1: the view redraws only when the gaze moves.
-    private func updatePeek(_ p: NSPoint) {
-        guard let screen else { return }
-        let reach = ui.notchWidth / 2 + 40
-        let dx = p.x - screen.frame.midX, below = topY - ui.notchHeight - p.y
-        let near = ui.mode == .collapsed && ui.providerCount == 0 && !frozen && !holdUntilExit
-            && abs(dx) < reach && below > 0 && below < 60
-        guard near else {
-            peekWork?.cancel(); peekWork = nil
-            if ui.peek != nil { withAnimation(ui.faceSpring) { ui.peek = nil } }
-            return
-        }
-        let look = (max(-1, min(1, dx / reach)) * 10).rounded() / 10
-        if ui.peek != nil {
-            if ui.peek != look { ui.peek = look }
-        } else if peekWork == nil {
-            let w = DispatchWorkItem { [weak self] in
-                guard let self else { return }
-                self.peekWork = nil
-                guard self.ui.mode == .collapsed, self.ui.providerCount == 0 else { return }
-                withAnimation(self.ui.faceSpring) { self.ui.peek = look }
-            }
-            peekWork = w
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.25, execute: w)
-        }
-    }
-
     /// The event in the open panel's notch, in screen coordinates.
     private func eventRect() -> NSRect {
         guard let screen else { return .zero }
@@ -362,9 +327,7 @@ final class NotchController: NSObject {
         if ui.mode == .island { carryIsland() }
         Stats.add("mode.expanded")
         rectUnderPointer = nil
-        peekWork?.cancel(); peekWork = nil
         withAnimation(ui.spring) {
-            ui.peek = nil
             if locking { ui.pinned = true }
             ui.mode = .expanded
         }
@@ -492,8 +455,6 @@ final class NotchController: NSObject {
         guard ui.placement == .notch, !islandQueue.isEmpty,
               ui.mode == .collapsed || (ui.isExpanded && !ui.panelEvent) else { return }
         var (i, clock) = islandQueue.removeFirst()
-        peekWork?.cancel(); peekWork = nil
-        ui.peek = nil
         let fresh = clock.fresh
         clock.start(at: Date())
         ui.island = i

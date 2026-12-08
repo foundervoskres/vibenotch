@@ -423,27 +423,3 @@ struct HoppingMascot: View {
         mascotStep(0.56, .spring(response: 0.32, dampingFraction: 0.42)) { sy.wrappedValue = 1; sx.wrappedValue = 1 }
     }
 }
-
-/// The empty notch notices the pointer coming up under it: the eyes peek out of its chin and look at the
-/// pointer; touching the notch opens the panel as always, moving away hides them again.
-struct PeekingEyes: View {
-    /// Where the pointer is, -1 (left) … 1 (right).
-    let look: CGFloat
-    let notchHeight: CGFloat
-    private let open = State(initialValue: false)
-
-    var body: some View {
-        GeometryReader { g in
-            let mid = g.size.width / 2, y = notchHeight + MascotFace.eyeY
-            EyesShape(left: CGPoint(x: mid - 13, y: y), right: CGPoint(x: mid + 13, y: y), radius: 5, line: 2.4,
-                      reach: CGSize(width: 3.5, height: 2.5), lid: open.wrappedValue ? 1 : 0, look: CGSize(width: look, height: 0.6))
-                .fill(Color.white.opacity(0.9))
-        }
-        .animation(mascotStill ? nil : .spring(response: 0.25, dampingFraction: 0.8), value: look)
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
-        .onAppear {
-            mascotStep(0.1, mascotStill ? .easeInOut(duration: 0.2) : .spring(response: 0.3, dampingFraction: 0.48)) { open.wrappedValue = true }
-        }
-    }
-}
