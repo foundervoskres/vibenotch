@@ -332,8 +332,8 @@ struct MascotFace: View {
     private let look = State(initialValue: CGSize.zero)
     private let flight = State<CGFloat>(initialValue: 0)
 
-    /// The eyes' centre below the notch, and the chin's height (the event's content height).
-    static let eyeY: CGFloat = 9
+    /// The chin's height (the event's content height), and the eyes' centre below the notch: in its middle.
+    static let eyeY: CGFloat = chin / 2
     static let chin: CGFloat = 25
     /// How long each takes, as the notch shows them (with Reduce Motion: only the lids, as before).
     static func duration(hello: Bool, still: Bool) -> TimeInterval { still ? (hello ? 1.4 : 1.0) : (hello ? 2.6 : 1.7) }
