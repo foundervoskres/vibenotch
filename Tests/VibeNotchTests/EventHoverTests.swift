@@ -56,6 +56,21 @@ import Testing
         c.collapse()
     }
 
+    /// The eyes peeking out of the empty notch: the pointer under it does not open the panel, the notch does.
+    @Test func peekingEyesDoNotOpenThePanel() async {
+        guard let (c, f) = controller() else { return }
+        c.frozen = false                          // the eyes peek only when not frozen
+        c.ui.peek = 0
+        c.pointerMoved(to: NSPoint(x: f.midX, y: f.maxY - c.ui.notchHeight - 10))   // on the chin
+        c.frozen = true
+        #expect(c.ui.peek != nil)
+        #expect(c.ui.mode == .collapsed)
+        c.pointerMoved(to: NSPoint(x: f.midX, y: f.maxY - c.ui.notchHeight / 2))   // the notch itself
+        #expect(c.ui.mode == .expanded)
+        c.debugHold = false
+        c.collapse()
+    }
+
     /// A section closes and the panel ends above the pointer: it stays until the pointer leaves where it was.
     @Test func aPanelThatGotShorterUnderThePointerStays() async {
         guard let (c, f) = controller() else { return }

@@ -224,7 +224,9 @@ final class NotchController: NSObject {
     /// The current silhouette in screen coordinates.
     private func shapeRect(margin: CGFloat = 0) -> NSRect {
         guard let screen else { return .zero }
-        let s = ui.shapeSize
+        var s = ui.shapeSize
+        // The peeking eyes' chin is only a look: the pointer under it neither opens the panel nor loses its clicks.
+        if ui.mode == .collapsed, ui.peek != nil { s.height = ui.notchHeight }
         let f = screen.frame
         return NSRect(x: f.midX - s.width / 2, y: topY - s.height, width: s.width, height: s.height)
             .insetBy(dx: -margin, dy: -margin)
