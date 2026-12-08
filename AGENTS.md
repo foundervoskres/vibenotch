@@ -80,8 +80,10 @@ process. When in doubt, choose the option with fewer parts.
   repository is also the Homebrew tap, and a rewritten `main` leaves every
   user's tap stuck mid-rebase, so `brew upgrade` (and the Update line) fail. One finished piece per
   commit: the title says what changed for the user ("Fix: …" for a bug), the
-  body says why in a line or two. Commits stay local and are pushed together
-  with a release; its notes are a few plain lines drawn from those titles.
+  body says why in a line or two. A finished commit is pushed right away:
+  users get it only with a release (the cask and the update line follow
+  releases, not `main`). A release's notes are a few plain lines drawn from
+  the titles since the last one.
   A release is notarized, and its cask is pushed before the release is
   published: the update line in the panel sends Homebrew to it.
 - Privacy: nothing about the user leaves the machine (the one request is the
