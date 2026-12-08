@@ -45,8 +45,9 @@ struct NotchRootView: View {
                     .background { if ui.glass && !ui.showsFace { GlassLayer(shape: NotchShape(topRadius: ui.earRadius, bottomRadius: 20)) } }
                     .transition(.opacity)
             }
-            // The closed notch stays black on the glass look, over the glass that grows out of it.
-            if ui.glass {
+            // The closed notch stays black on the glass look, over the glass that grows out of it. Not under the
+            // mascot's face: there the black silhouette is the notch, and the eyes fly up over it into the dots.
+            if ui.glass && !ui.showsFace {
                 NotchShape(topRadius: ui.earRadius, bottomRadius: 10)
                     .fill(Color.black)
                     .frame(width: ui.collapsedWidth, height: ui.notchHeight)
@@ -115,20 +116,20 @@ struct NotchRootView: View {
     }
 }
 
-/// The classic look: one black notch that grows into the open panel or an event. (On the glass look the
-/// glass comes with the content, see above.)
+/// The classic look: one black notch that grows into the open panel or an event. On the glass look the glass
+/// comes with the content (see above), and this stays the closed notch, growing only into the mascot's face:
+/// always on screen, so its chin drops and goes back up with the spring instead of fading in and out.
 private struct Silhouette: View {
     let ui: NotchUIState
 
     var body: some View {
-        let size = ui.shapeSize
-        let radius: CGFloat = ui.mode == .expanded ? 32 : ui.mode == .island ? 20 : 10
-        if !ui.glass || ui.showsFace {
-            NotchShape(topRadius: ui.earRadius, bottomRadius: radius)
-                .fill(Color.black)
-                .frame(width: size.width, height: size.height)
-                .shadow(color: .black.opacity(ui.mode == .collapsed ? 0 : 0.45), radius: 18, y: 8)
-        }
+        let black = !ui.glass || ui.showsFace
+        let size = black ? ui.shapeSize : CGSize(width: ui.collapsedWidth, height: ui.notchHeight)
+        let radius: CGFloat = !black || ui.mode == .collapsed ? 10 : ui.mode == .expanded ? 32 : 20
+        NotchShape(topRadius: ui.earRadius, bottomRadius: radius)
+            .fill(Color.black)
+            .frame(width: size.width, height: size.height)
+            .shadow(color: .black.opacity(black && ui.mode != .collapsed ? 0.45 : 0), radius: 18, y: 8)
     }
 }
 
