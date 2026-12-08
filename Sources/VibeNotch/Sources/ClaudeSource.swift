@@ -270,7 +270,9 @@ final class ClaudeSource {
         // The app's own notes are tags too, but pasted text is the user's.
         guard let start = text?.trimmingCharacters(in: .whitespacesAndNewlines),
               !start.hasPrefix("<") || start.hasPrefix("<pasted_content") else { return [] }
-        return [AgentEvent(agent: AgentInfo.claude, session: session, kind: .turnStart,
+        // The user stopped the agent: the app notes it as a prompt, and no hook ends the turn.
+        let stopped = start.hasPrefix("[Request interrupted by user")
+        return [AgentEvent(agent: AgentInfo.claude, session: session, kind: stopped ? .turnEnd : .turnStart,
                            ts: JSONLine.date(j["timestamp"]) ?? Date(), cwd: j["cwd"] as? String)]
     }
 

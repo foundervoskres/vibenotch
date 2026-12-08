@@ -489,4 +489,16 @@ import VibeNotchKit
         for e in events { store.apply(e, replay: true) }
         #expect(store.sessions["\(AgentInfo.claude):h"]?.question == nil)
     }
+
+    @Test func aStoppedTurnStaysStopped() {
+        let source = ClaudeSource(deliver: { _, _ in }, deliverRegistry: { _, _ in })
+        let typed = #"{"parentUuid":"p","type":"user","timestamp":"\#(ts(20))","message":{"role":"user","content":"fix it"}}"#
+        let stop = #"{"parentUuid":"p","type":"user","timestamp":"\#(ts(19))","message":{"role":"user","content":[{"type":"text","text":"[Request interrupted by user for tool use]"}]}}"#
+        let events = [typed, stop].flatMap { source.parse(Data($0.utf8), session: "h", cutoff: History.cutoff) }
+        #expect(events.map(\.kind) == [.turnStart, .turnEnd])
+        let store = SessionStore()
+        store.runningAgents = [AgentInfo.claude]
+        for e in events { store.apply(e, replay: true) }
+        #expect(store.sessions["\(AgentInfo.claude):h"]?.status == .idle)
+    }
 }
