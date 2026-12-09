@@ -5,7 +5,7 @@
 # Requires a Mac with a notch, the app built (make app) and Screen Recording permission for the terminal.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-APP=build/VibeNotch.app/Contents/MacOS/VibeNotch
+APP=build.noindex/VibeNotch.app/Contents/MacOS/VibeNotch
 OUT=docs/images
 TMP=$(mktemp -d)
 mkdir -p "$OUT"

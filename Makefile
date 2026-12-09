@@ -11,21 +11,21 @@ app:
 	./scripts/bundle.sh release
 
 run: app
-	open build/VibeNotch.app
+	open build.noindex/VibeNotch.app
 
 test:
 	swift test $(TEST_FLAGS)
 
-# End-to-end check of the release app (isolated, out of the way; report in build/qa-report).
+# End-to-end check of the release app (isolated, out of the way; report in build.noindex/qa-report).
 qa: app
 	./scripts/qa.sh
 
 # One window with the main states of the notch, its events and the open panel (made-up data).
 gallery: app
-	open -n build/VibeNotch.app --args --gallery
+	open -n build.noindex/VibeNotch.app --args --gallery
 
 install: app
-	rm -rf /Applications/VibeNotch.app && cp -R build/VibeNotch.app /Applications/
+	rm -rf /Applications/VibeNotch.app && cp -R build.noindex/VibeNotch.app /Applications/
 
 clean:
-	rm -rf .build build
+	rm -rf .build build.noindex

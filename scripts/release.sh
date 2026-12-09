@@ -22,8 +22,8 @@ if [ -n "${TEAM_ID:-}" ]; then
   # The built app, wrapped as an Xcode archive so Xcode's distribution can sign and notarize it.
   ARCHIVE="$WORK/VibeNotch.xcarchive"
   mkdir -p "$ARCHIVE/Products/Applications"
-  ditto build/VibeNotch.app "$ARCHIVE/Products/Applications/VibeNotch.app"
-  ID=$(/usr/libexec/PlistBuddy -c "Print CFBundleIdentifier" build/VibeNotch.app/Contents/Info.plist)
+  ditto build.noindex/VibeNotch.app "$ARCHIVE/Products/Applications/VibeNotch.app"
+  ID=$(/usr/libexec/PlistBuddy -c "Print CFBundleIdentifier" build.noindex/VibeNotch.app/Contents/Info.plist)
   /usr/libexec/PlistBuddy \
     -c "Add :ApplicationProperties dict" \
     -c "Add :ApplicationProperties:ApplicationPath string Applications/VibeNotch.app" \
@@ -51,15 +51,15 @@ if [ -n "${TEAM_ID:-}" ]; then
     sleep 30
   done
   [ -d "$WORK/notarized/VibeNotch.app" ] || { echo "error: notarization did not finish; nothing written" >&2; exit 1; }
-  rm -rf build/VibeNotch.app
-  ditto "$WORK/notarized/VibeNotch.app" build/VibeNotch.app
-  spctl --assess --type execute -vv build/VibeNotch.app   # what Gatekeeper will say on a user's Mac
+  rm -rf build.noindex/VibeNotch.app
+  ditto "$WORK/notarized/VibeNotch.app" build.noindex/VibeNotch.app
+  spctl --assess --type execute -vv build.noindex/VibeNotch.app   # what Gatekeeper will say on a user's Mac
 fi
 
 mkdir -p dist
 ZIP="dist/VibeNotch-$VERSION.zip"
 rm -f "$ZIP"
-ditto -c -k --keepParent build/VibeNotch.app "$ZIP"
+ditto -c -k --keepParent build.noindex/VibeNotch.app "$ZIP"
 
 SHA=$(shasum -a 256 "$ZIP" | awk '{print $1}')
 sed -i '' -E "s/^  version \".*\"/  version \"$VERSION\"/; s/^  sha256 \".*\"/  sha256 \"$SHA\"/" Casks/vibenotch.rb

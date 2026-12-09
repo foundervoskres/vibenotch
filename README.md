@@ -168,7 +168,7 @@ so. **Update** installs it through Homebrew and starts VibeNotch again.
 
 ```sh
 git clone https://github.com/foundervoskres/vibenotch && cd vibenotch
-make run          # builds build/VibeNotch.app and opens it
+make run          # builds build.noindex/VibeNotch.app and opens it
 ```
 
 ## Uninstall
@@ -243,7 +243,7 @@ options.
 `make test` runs the tests. `make gallery` shows the main states of the notch,
 its events and the open panel side by side. `make qa` runs the release app end
 to end with made-up chats in a folder of its own and writes
-`build/qa-report/report.md` with screenshots of its own window. The installed
+`build.noindex/qa-report/report.md` with screenshots of its own window. The installed
 VibeNotch keeps running; the run takes no mouse, keyboard or focus.
 
 `VibeNotch --demo <scenario> [state]` shows made-up chats — every image in this
