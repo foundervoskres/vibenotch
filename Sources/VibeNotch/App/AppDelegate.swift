@@ -73,7 +73,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             if i + 1 < args.count, args[i + 1].hasSuffix(".png") { Gallery.snapshot(to: args[i + 1]) } else { Gallery.show() }
             return
         }
-        if !qa && demo == nil { replaceOtherCopies(); HookInstaller.unquarantine(Bundle.main.bundleURL) }
+        if !qa && demo == nil { replaceOtherCopies() }
         // A chat waiting for the user is worth a sound by default (in the menu bar it is the only signal).
         if !qa { UserDefaults.standard.register(defaults: [Pref.sounds: true]) }
         VibeNotchPaths.ensureSupportDirectory()

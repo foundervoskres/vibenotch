@@ -179,23 +179,12 @@ enum HookInstaller {
         let tmp = VibeNotchPaths.bin.appendingPathComponent("vibenotch-hook.tmp")
         try? fm.removeItem(at: tmp)
         try fm.copyItem(at: src, to: tmp)
-        unquarantine(tmp)
         if fm.fileExists(atPath: helperURL.path) {
             _ = try fm.replaceItemAt(helperURL, withItemAt: tmp)
         } else {
             try fm.moveItem(at: tmp, to: helperURL)
         }
         try fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: helperURL.path)
-    }
-
-    /// Homebrew quarantines what it installs, and nobody approves an update the panel made: macOS then checks
-    /// VibeNotch again on every launch, and at login, before the check can be made, refuses to open it.
-    /// Running, VibeNotch has passed that check, so what it runs from stops being quarantined.
-    static func unquarantine(_ url: URL) {
-        let name = "com.apple.quarantine"
-        guard getxattr(url.path, name, nil, 0, 0, XATTR_NOFOLLOW) >= 0 else { return }
-        let inside = FileManager.default.enumerator(atPath: url.path)?.compactMap { $0 as? String } ?? []
-        for path in [url.path] + inside.map({ url.path + "/" + $0 }) { removexattr(path, name, XATTR_NOFOLLOW) }
     }
 
     /// Keeps the installed helper in sync with the running app version.

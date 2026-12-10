@@ -16,6 +16,12 @@ cask "vibenotch" do
 
   app "VibeNotch.app"
 
+  # Notarized, but Homebrew quarantines what it installs, and an update nobody opens by hand stays so: macOS
+  # then checks it at the next login, before it can, and refuses to open it. Installed, it is no longer quarantined.
+  postflight_steps do
+    run "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "{{appdir}}/VibeNotch.app"]
+  end
+
   # Before the app goes: remove VibeNotch's own hook entries from Claude's settings (other hooks are
   # left untouched; a config is put back byte for byte when nothing else changed), then quit it.
   # Entries left behind anyway (app deleted by hand) do nothing: the hook command checks for the helper.
