@@ -118,8 +118,8 @@ struct MacRow: View {
                 VStack(alignment: .leading, spacing: 2) {
                     if top.isEmpty {
                         // Nothing to do: the mascot dozes.
-                        HStack(spacing: 8) {
-                            Mascot(eyes: .asleep, width: 18)
+                        HStack(spacing: 10) {
+                            Mascot(eyes: .asleep, width: 18).frame(width: 20, height: 20)   // in the icons' column
                             Text(L.t("mac.nothing")).font(.system(size: 12)).foregroundStyle(Theme.secondary)
                         }
                         .frame(height: Self.loadRow).transition(.opacity)
