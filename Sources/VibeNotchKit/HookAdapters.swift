@@ -105,7 +105,8 @@ public enum HookAdapters {
         switch j["tool_name"] as? String {
         case "Bash", "PowerShell":
             guard let id = response["backgroundTaskId"] as? String else { return nil }
-            let text = ToolSummary.commandString(input["command"]).map(ToolSummary.firstLine) ?? desc ?? ""
+            // Named as Claude names it: its description, else the command.
+            let text = desc ?? ToolSummary.commandString(input["command"]).map(ToolSummary.firstLine) ?? ""
             return .init(id: id, description: String(text.prefix(120)), type: "shell")
         case "Agent", "Task":
             guard (response["status"] as? String) == "async_launched", let id = response["agentId"] as? String else { return nil }

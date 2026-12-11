@@ -247,7 +247,7 @@ enum Demo {
             store.apply(plan, replay: true)
             // And a command it left running in the background.
             var watch = AgentEvent(agent: "claude-code", session: "r1", kind: .toolEnd, ts: t.addingTimeInterval(3))
-            watch.task = .init(id: "r1-watch", description: "npm run test:watch", type: "shell")
+            watch.task = .init(id: "r1-watch", description: "Run tests in watch mode", type: "shell")
             store.apply(watch, replay: true)
             chat("claude-code", "r1a", "storefront", "Payment form tests", .waiting, parent: "r1")
             chat("claude-code", "r2", "docs-site", "Getting started guide", .idle)
@@ -265,7 +265,7 @@ enum Demo {
                                   .init("Update the checkout tests", .pending)])
             store.apply(plan, replay: true)
             chat("claude-code", "r1a", "storefront", "Payment form tests", .waiting, parent: "r1")
-            chat("claude-code", "r4", "payments", "Payments migration", .background, tasks: ["npm run test:integration"],
+            chat("claude-code", "r4", "payments", "Payments migration", .background, tasks: ["Run integration tests"],
                  agents: scenario == "film" ? ["Review the migration for data loss"] : [])
             chat("codex", "r3", "mobile-app", "Offline sync", .working)
             func task(_ id: String, _ title: String, _ cron: String, ranHoursAgo: Double) -> ScheduledTask {

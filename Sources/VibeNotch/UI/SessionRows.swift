@@ -155,7 +155,7 @@ private struct RowView: View {
             // that hangs is worth noticing).
             let text = t.description.isEmpty ? L.t(t.isCommand ? "task.shell" : "task.subagent") : t.description
             // A command whose process is known can be stopped from here (a subagent only in its app).
-            ChildRow(status: .active, text: text, code: t.isCommand && !t.description.isEmpty, elapsed: elapsed(since: t.startedAt),
+            ChildRow(status: .active, text: text, elapsed: elapsed(since: t.startedAt),
                      session: row.session, depth: row.depth, live: live, still: model.ui.reduceMotion,
                      stop: live && t.isCommand ? t.pid.map { pid in { PortsModel.confirmStop(command: text, pid: pid) } } : nil)
         } else if let st = row.step?.step {
@@ -171,12 +171,10 @@ private struct RowView: View {
 }
 
 /// A row under a chat — a step of its plan or a background task — as a checklist: done — a check, struck
-/// through; in progress — a small spinner, in plain text; still to do — an empty circle. The text says what
-/// kind of work it is: a command is code.
+/// through; in progress — a small spinner, in plain text; still to do — an empty circle.
 private struct ChildRow: View {
     let status: AgentPlan.Status
     let text: String
-    var code = false
     var elapsed: String? = nil
     let session: AgentSession
     let depth: Int
@@ -201,7 +199,7 @@ private struct ChildRow: View {
             }
             .frame(width: 12, height: 12)
             Text(verbatim: text)
-                .font(code ? .system(size: 11, design: .monospaced) : .system(size: 12))
+                .font(.system(size: 12))
                 .strikethrough(status == .done, color: Theme.tertiary)
                 .foregroundStyle(status == .active ? Theme.text : status == .done ? Theme.tertiary : Theme.secondary)
                 .lineLimit(1).truncationMode(.tail)

@@ -187,7 +187,11 @@ import VibeNotchKit
                                      "tool_input": ["command": "npm test", "description": "Run tests", "run_in_background": true],
                                      "tool_response": ["stdout": "", "backgroundTaskId": "bh7"]])
         #expect(e?.kind == .toolEnd)
-        #expect(e?.task == .init(id: "bh7", description: "npm test", type: "shell"))   // the command itself
+        #expect(e?.task == .init(id: "bh7", description: "Run tests", type: "shell"))   // as Claude names it
+        let bare = HookAdapters.claude(["session_id": "s", "hook_event_name": "PostToolUse", "tool_name": "Bash",
+                                        "tool_input": ["command": "npm test", "run_in_background": true],
+                                        "tool_response": ["stdout": "", "backgroundTaskId": "bh8"]])
+        #expect(bare?.task?.description == "npm test")   // no description: the command
     }
 
     @Test func foregroundCommandHasNoTask() {
