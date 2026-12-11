@@ -461,7 +461,7 @@ struct SessionRow: View {
         case .waiting:
             // The same for every tool: what it asks to do, then what on (monospaced, it is code); else what
             // the agent says it waits for.
-            if let p = s.permission, p.name != nil || p.detail != nil {
+            if let p = s.request, p.name != nil || p.detail != nil {
                 VStack(alignment: .leading, spacing: 2) {
                     if let n = p.name {
                         Text(L.action(n)).font(.system(size: 11.5)).foregroundStyle(Theme.text.opacity(0.85)).lineLimit(1)

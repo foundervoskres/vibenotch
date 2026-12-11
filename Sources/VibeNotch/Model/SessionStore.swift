@@ -346,6 +346,7 @@ final class SessionStore {
 
     private func toolStarted(_ s: AgentSession, _ e: AgentEvent, at ts: Date, replay: Bool) {
         if let t = e.tool, s.tool != t.summary { s.tool = t.summary }
+        if let t = e.tool { let c = Permission(tool: t.summary, name: t.name, detail: e.detail); if s.call != c { s.call = c } }
         // A tool record written just before a permission prompt must not hide the prompt, and one older
         // than the turn's end (read after the registry said "idle", e.g. a stopped turn) does not reopen it.
         if s.status == .working || (s.status != .waiting && ts > s.statusSince) { setStatus(s, .working, at: ts, replay: replay) }

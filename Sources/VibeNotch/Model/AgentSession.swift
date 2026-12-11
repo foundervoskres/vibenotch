@@ -19,6 +19,17 @@ final class AgentSession: Identifiable {
     var title: String?
     var status: SessionStatus = .idle
     var tool: String?
+    /// The call behind `tool` (its name and what it is about): a wait reported without details (the registry
+    /// after a restart) shows the request the same way as the hook's.
+    var call: Permission?
+    /// What a waiting chat asks permission for: the request itself, or else (a wait reported without details)
+    /// the tool call that has not ended.
+    var request: Permission? {
+        guard status == .waiting, question == nil else { return nil }
+        if let permission { return permission }
+        guard let call, call.tool != nil, call.tool == tool else { return nil }
+        return call
+    }
     var turnStartedAt: Date?
     var lastTurnDuration: TimeInterval?
     var statusSince: Date

@@ -15,6 +15,21 @@ struct PermissionHoldTests {
         #expect(L.action("ExitPlanMode", russian: false) == "Exit plan mode")
     }
 
+    /// After a restart Claude only says the chat waits: the tool call that has not ended is the request, shown alike.
+    @Test func aWaitWithoutDetailsShowsThePendingCall() {
+        let store = SessionStore()
+        store.runningAgents = ["claude-code"]
+        let t = Date()
+        var call = AgentEvent(agent: "claude-code", session: "w1", kind: .toolStart, ts: t, cwd: "/tmp")
+        call.tool = .init(name: "mcp__ccd_directory__change_directory", summary: "ccd_directory.change_directory")
+        call.detail = "/tmp/other"
+        store.apply(call, replay: true)
+        store.apply(AgentEvent(agent: "claude-code", session: "w1", kind: .inputRequest, ts: t.addingTimeInterval(1), cwd: "/tmp"), replay: true)
+        let r = store.session("claude-code:w1")?.request
+        #expect(r?.name == "mcp__ccd_directory__change_directory" && r?.detail == "/tmp/other")
+        #expect(r?.replyId == nil)
+    }
+
     @Test func claudeInFrontAnswersInItsOwnDialog() {
         // Any chat of Claude, a side session too: Claude's window shows the request, the hook is released.
         #expect(!AppDelegate.holdsForAnswer(agent: "claude-code", front: "com.anthropic.claudefordesktop", shown: true))

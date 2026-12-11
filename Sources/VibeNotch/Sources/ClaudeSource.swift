@@ -379,6 +379,7 @@ final class ClaudeSource {
                 }
                 var e = AgentEvent(agent: agent, session: session, kind: .toolStart, ts: ts, cwd: cwd)
                 e.tool = .init(name: name, summary: ToolSummary.summarize(tool: name, input: input, cwd: cwd))
+                e.detail = ToolSummary.detail(tool: name, input: input)
                 // The chat's plan (app: update_plan, terminal: TodoWrite); a subagent's own list is not it.
                 if let input, (j["isSidechain"] as? Bool) != true { e.plan = AgentPlan.update(tool: name, input: input) }
                 out.append(e)
