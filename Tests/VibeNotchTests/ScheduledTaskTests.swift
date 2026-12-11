@@ -153,7 +153,7 @@ import VibeNotchKit
         #expect(store.lastRunNews("nightly") == .failed)
     }
 
-    /// A run that waits for you right now says what for (the action, not its arguments), timed from its start.
+    /// A run that waits for you right now says what for (the action, not its arguments), timed as its chat's row.
     @Test func aWaitingRunSaysWhatItWaitsFor() {
         let store = SessionStore()
         let start = Date().addingTimeInterval(-600)
@@ -168,7 +168,7 @@ import VibeNotchKit
         let run = store.runs(of: "nightly").first
         #expect(run?.result == .waiting)
         #expect(run?.text == L.action("mcp__scheduled-tasks__update_scheduled_task"))
-        #expect(run?.at == start)
+        #expect(run?.at == start.addingTimeInterval(5))   // since it waits
         #expect(store.lastRunNews("nightly") == .waiting)
     }
 

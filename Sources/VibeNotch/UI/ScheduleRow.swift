@@ -162,11 +162,11 @@ private struct TaskLine: View {
             }
             Spacer(minLength: 8)
             if running, !waiting { Spinner(still: model.ui.reduceMotion).frame(width: 14, height: 14).padding(.trailing, -4) }
-            // Running (waiting for you included): since its chat's turn began, or (that start not seen, e.g. after a
-            // restart) since the run's chat was created.
-            let latest = running ? model.store.latestRun(task.id) : nil
-            if let at = running ? latest?.session?.turnStartedAt ?? latest?.state?.startedAt : runs.first?.at ?? task.lastRunAt {
-                Text(running ? Fmt.elapsed(since: at, now: now) : Fmt.age(since: at, now: now, ago: true))
+            // Waiting: since it waits, as its chat's row. Running: since its chat's turn began, or (that start not
+            // seen, e.g. after a restart) since the run's chat was created.
+            let latest = running && !waiting ? model.store.latestRun(task.id) : nil
+            if let at = waiting ? runs.first?.at : running ? latest?.session?.turnStartedAt ?? latest?.state?.startedAt : runs.first?.at ?? task.lastRunAt {
+                Text(waiting ? Fmt.age(since: at, now: now, ago: false) : running ? Fmt.elapsed(since: at, now: now) : Fmt.age(since: at, now: now, ago: true))
                     .font(.system(size: 11)).monospacedDigit().foregroundStyle(Theme.secondary)
             }
         }
@@ -234,7 +234,7 @@ private struct RunLine: View {
                 .lineLimit(1).truncationMode(.tail)
             Spacer(minLength: 4)
             if let at = run.at {
-                Text(run.result == .running || run.result == .waiting ? Fmt.elapsed(since: at, now: now) : Fmt.age(since: at, now: now, ago: true))
+                Text(run.result == .waiting ? Fmt.age(since: at, now: now, ago: false) : run.result == .running ? Fmt.elapsed(since: at, now: now) : Fmt.age(since: at, now: now, ago: true))
                     .font(.system(size: 11)).monospacedDigit().foregroundStyle(Theme.secondary)
             }
         }

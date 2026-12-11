@@ -112,7 +112,7 @@ extension SessionStore {
         let id: String   // the chat's key
         let result: Result
         let text: String
-        /// Running or waiting: when it started; otherwise when it ended.
+        /// Running: when it started; waiting: since when it waits (as its chat's row); otherwise when it ended.
         let at: Date?
     }
 
@@ -137,7 +137,7 @@ extension SessionStore {
                     .compactMap { $0 }.first { !$0.isEmpty } ?? ""
                 let live = result == .running || result == .waiting
                 return ScheduledRun(id: key, result: result, text: result == .running ? "" : result == .waiting ? s.flatMap(Self.waitingFor) ?? said : said,
-                                    at: live ? (s?.turnStartedAt ?? st.startedAt) : (st.turnEndedAt ?? st.activityAt))
+                                    at: result == .waiting ? s?.statusSince : live ? (s?.turnStartedAt ?? st.startedAt) : (st.turnEndedAt ?? st.activityAt))
             }
     }
 
