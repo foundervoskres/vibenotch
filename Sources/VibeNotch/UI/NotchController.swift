@@ -248,9 +248,10 @@ final class NotchController: NSObject {
 
     /// Where the pointer is now decides what the notch does (called with a given point in tests).
     func pointerMoved(to p: NSPoint) {
-        // Cheap exit for the common case: pointer far below the notch area.
+        // Cheap exit for the common case: pointer well below the notch and its event (one with a command and
+        // Allow is taller than a fixed band: its buttons must still take the click).
         if ui.placement == .menubar { return }
-        if !ui.isExpanded, p.y < topY - 120 {
+        if !ui.isExpanded, p.y < topY - ui.shapeSize.height - 20 {
             if !panel.ignoresMouseEvents { panel.ignoresMouseEvents = true }
             // Left an event it was pointing at in one quick move: its time runs at full speed again.
             if ui.mode == .island { setIslandHovered(false) }

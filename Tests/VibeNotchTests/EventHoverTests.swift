@@ -43,6 +43,17 @@ import Testing
         #expect(c.ui.mode == .collapsed)         // the 0.9 s it had left, at full speed
     }
 
+    /// A tall event (a command, then Deny and Allow) is pointed at all the way down to its buttons.
+    @Test func aTallEventIsPointedAtToItsButtons() async {
+        guard let (c, f) = controller() else { return }
+        c.present(Island(kind: .permission, title: "Needs permission", subtitle: "Chat", duration: 5))
+        await wait(0.1)
+        c.ui.islandContentHeight = 150
+        c.pointerMoved(to: NSPoint(x: f.midX, y: f.maxY - c.ui.islandHeight + 10))   // on Allow, near the bottom
+        #expect(c.ui.islandClock?.hovered == true)
+        c.collapse()
+    }
+
     @Test func theNotchStillOpensThePanel() async {
         guard let (c, f) = controller() else { return }
         c.present(Island(kind: .done, title: "Done", subtitle: "Chat", duration: 5))
