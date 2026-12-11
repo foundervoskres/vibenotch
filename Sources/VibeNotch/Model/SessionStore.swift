@@ -376,6 +376,7 @@ final class SessionStore {
             // The later "permission_prompt" notification carries no detail: keep what the hook sent.
             var p = s.permission ?? Permission()
             if let t = e.tool?.summary { p.tool = t }
+            if let n = e.tool?.name { p.name = n }
             if let d = e.detail { p.detail = d }
             if let r = e.replyId { p.replyId = r }
             if s.permission != p { s.permission = p }

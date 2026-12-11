@@ -68,7 +68,7 @@ public enum ToolSummary {
         let values = input.keys.sorted().filter { !$0.hasPrefix("_") }.compactMap { k -> (String, String)? in
             switch input[k] {
             case let s as String where !s.isEmpty: return (k, firstLine(s))
-            case let n as NSNumber: return (k, "\(n)")
+            case let n as NSNumber: return (k, CFGetTypeID(n) == CFBooleanGetTypeID() ? (n.boolValue ? "true" : "false") : "\(n)")
             default: return nil
             }
         }

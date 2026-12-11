@@ -25,7 +25,8 @@ enum Demo {
                 store.apply(tool, replay: true)
             case .waiting:
                 var p = AgentEvent(agent: agent, session: id, kind: .permissionRequest, ts: t.addingTimeInterval(1))
-                p.message = "Bash: npm run db:migrate"
+                p.tool = .init(name: "Bash", summary: "Bash: npm run db:migrate")   // as the hook sends it
+                p.detail = "npm run db:migrate -- --env staging"
                 store.apply(p, replay: true)
             case .idle:
                 var d = AgentEvent(agent: agent, session: id, kind: .turnEnd, ts: now.addingTimeInterval(-30))

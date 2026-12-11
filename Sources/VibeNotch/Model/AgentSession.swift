@@ -125,6 +125,8 @@ struct Question: Equatable {
 
 struct Permission: Equatable {
     var tool: String?
+    /// The tool's own name (Bash, mcp__server__tool…): what is asked, said the same way for every tool.
+    var name: String?
     var detail: String?
     /// Set while the agent's hook waits for an answer from the notch.
     var replyId: String?

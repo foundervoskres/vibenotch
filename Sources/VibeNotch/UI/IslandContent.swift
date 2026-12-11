@@ -56,6 +56,10 @@ struct IslandContent: View {
                             .lineLimit(reading ? 4 : 2).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
                     }
                     if let permission, let session {
+                        // The same for every tool: what it asks to do, then what on.
+                        if let n = permission.name {
+                            Text(L.action(n)).font(.system(size: 12.5)).foregroundStyle(Theme.text.opacity(0.85)).lineLimit(1)
+                        }
                         if let d = permission.detail { CommandBox(text: d, maxLines: 8) }
                         // Answered here only when the agent's hook waits for it; else a click opens the chat.
                         if permission.replyId != nil {

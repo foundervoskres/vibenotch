@@ -459,12 +459,20 @@ struct SessionRow: View {
             Text(s.question!.text).font(.system(size: 11.5)).foregroundStyle(Theme.text.opacity(0.85))
                 .lineLimit(2).fixedSize(horizontal: false, vertical: true)
         case .waiting:
-            // The command or path itself (monospaced, it is code); else what the agent says it waits for.
-            if let d = s.permission?.detail {
-                Text(verbatim: CommandBox.unbroken(d))
-                    .font(.system(size: 11.5, design: .monospaced)).foregroundStyle(Theme.text.opacity(0.85))
-                    .lineLimit(2).truncationMode(.middle)
-                    .fixedSize(horizontal: false, vertical: true)
+            // The same for every tool: what it asks to do, then what on (monospaced, it is code); else what
+            // the agent says it waits for.
+            if let p = s.permission, p.name != nil || p.detail != nil {
+                VStack(alignment: .leading, spacing: 2) {
+                    if let n = p.name {
+                        Text(L.action(n)).font(.system(size: 11.5)).foregroundStyle(Theme.text.opacity(0.85)).lineLimit(1)
+                    }
+                    if let d = p.detail {
+                        Text(verbatim: CommandBox.unbroken(d))
+                            .font(.system(size: 11.5, design: .monospaced)).foregroundStyle(Theme.secondary)
+                            .lineLimit(p.name == nil ? 2 : 1).truncationMode(.middle)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
             } else {
                 Text(s.message ?? s.tool ?? L.t("island.permission"))
                     .font(.system(size: 11.5)).foregroundStyle(Theme.text.opacity(0.85)).lineLimit(1)

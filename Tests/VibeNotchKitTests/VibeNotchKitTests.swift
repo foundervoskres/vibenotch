@@ -50,6 +50,8 @@ import Testing
         let access = ToolSummary.detail(tool: "mcp__computer-use__request_access",
                                         input: ["_approval": "app: up to 24 hours", "apps": ["com.example.app"], "reason": "Check the window"])
         #expect(access == "Check the window")
+        // A switch reads as itself, not as 0 or 1.
+        #expect(ToolSummary.detail(tool: "mcp__s__t", input: ["enabled": false, "taskId": "a"]) == "enabled: false\ntaskId: a")
     }
     @Test func roundTrip() throws {
         var e = AgentEvent(agent: "x", session: "1", kind: .toolStart, ts: Date(timeIntervalSince1970: 100), cwd: "/p")

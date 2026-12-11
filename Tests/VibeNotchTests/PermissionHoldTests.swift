@@ -7,6 +7,14 @@ import VibeNotchKit
 /// when it lets the hook go.
 @MainActor
 struct PermissionHoldTests {
+    /// Every request says what it asks to do the same way: built-in tools in plain words, any other by its name.
+    @Test func everyToolSaysWhatItAsks() {
+        #expect(L.action("Bash", russian: false) == "Run command")
+        #expect(L.action("mcp__scheduled-tasks__update_scheduled_task", russian: false) == "Update scheduled task")
+        #expect(L.action("mcp__ccd_directory__change_directory", russian: false) == "Change directory")
+        #expect(L.action("ExitPlanMode", russian: false) == "Exit plan mode")
+    }
+
     @Test func claudeInFrontAnswersInItsOwnDialog() {
         // Any chat of Claude, a side session too: Claude's window shows the request, the hook is released.
         #expect(!AppDelegate.holdsForAnswer(agent: "claude-code", front: "com.anthropic.claudefordesktop", shown: true))

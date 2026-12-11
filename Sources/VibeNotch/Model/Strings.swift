@@ -45,6 +45,31 @@ enum L {
         isRussian ? plural(n, "Каждую \(n) минуту", "Каждые \(n) минуты", "Каждые \(n) минут") : "Every \(n) minutes"
     }
 
+    /// What a permission request asks to do, said the same way for every tool: "Run command", "Edit file";
+    /// any other tool by its own name in words ("mcp__scheduled-tasks__update_scheduled_task" → "Update scheduled task").
+    static func action(_ tool: String, russian: Bool = isRussian) -> String {
+        switch tool {
+        case "Bash", "BashOutput", "PowerShell", "shell", "exec_command", "local_shell", "unified_exec":
+            return russian ? "Выполнить команду" : "Run command"
+        case "Edit", "MultiEdit", "NotebookEdit", "apply_patch": return russian ? "Изменить файл" : "Edit file"
+        case "Write": return russian ? "Создать файл" : "Write file"
+        case "Read", "NotebookRead": return russian ? "Прочитать файл" : "Read file"
+        case "Grep", "Glob": return russian ? "Искать в файлах" : "Search files"
+        case "WebFetch": return russian ? "Открыть страницу" : "Open page"
+        case "WebSearch": return russian ? "Искать в интернете" : "Search the web"
+        case "Task", "Agent": return russian ? "Запустить агента" : "Start agent"
+        default:
+            // An MCP tool by its own part of the name; words from snake_case, kebab-case and camelCase.
+            let name = tool.components(separatedBy: "__").last ?? tool
+            var words = ""
+            for c in name {
+                if c == "_" || c == "-" { words += " " } else if c.isUppercase, let l = words.last, l != " " { words += " " + c.lowercased() } else { words += c.lowercased() }
+            }
+            let t = words.split(separator: " ").joined(separator: " ")
+            return t.prefix(1).uppercased() + t.dropFirst()
+        }
+    }
+
     /// "1 running", "2 выполняются"
     static func running(_ n: Int) -> String {
         isRussian ? "\(n) " + plural(n, "выполняется", "выполняются", "выполняются") : "\(n) running"
