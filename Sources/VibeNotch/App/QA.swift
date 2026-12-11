@@ -19,7 +19,6 @@ extension AppDelegate {
         // Over the real VibeNotch (which keeps running): a window macOS sees as covered is not redrawn,
         // and its captures would show stale frames.
         notch.window.level = NSWindow.Level(rawValue: NSWindow.Level.mainMenu.rawValue + 4)
-        frontApp = { "com.apple.Terminal" }
         // Chats are opened in no app: the driver only notes which one would open.
         let run = QARun(app: self)
         notch.pointer = { run.pointer }
@@ -77,8 +76,7 @@ final class QARun {
         await plan()
         await permissionAllow()
         await permissionDeny()
-        await permissionAgentInFront()
-        await permissionAgentActivated()
+        await permissionAnsweredInClaude()
         await codex()
         await panel()
         await memory(start: memStart)
@@ -156,34 +154,27 @@ final class QARun {
         end()
     }
 
-    private func permissionAgentInFront() async {
-        begin("Permission with the agent's app in front: hook released at once")
-        let sid = "qa-perm-front"
-        await start(sid, title: "QA: permission, app in front")
-        app.frontApp = { "com.anthropic.claudefordesktop" }
-        let r = await hook("PermissionRequest", sid, ["tool_name": "Bash", "tool_input": ["command": "ls build"]])
-        app.frontApp = { "com.apple.Terminal" }
-        expect(r.output.isEmpty, "hook printed: \(r.output)")
-        expect(r.seconds < 1.5, String(format: "hook took %.1f s", r.seconds))
-        let s = await session(sid)
-        expect(await wait(2) { s?.status == .waiting }, "chat is \(String(describing: s?.status)), not waiting")
-        expect(s?.permission?.replyId == nil, "the notch still offers an answer")
-        note(String(format: "hook returned after %.2f s", r.seconds))
-        await clear()
-        end()
-    }
-
-    private func permissionAgentActivated() async {
-        begin("Permission: switching to the agent's app releases the held hook")
+    /// Answered in Claude's own dialog (open at the same time): Claude's registry turns from "waiting" to
+    /// "busy", and the held hook goes at once, its buttons with it.
+    private func permissionAnsweredInClaude() async {
+        begin("Permission answered in Claude's own dialog: the held hook goes")
+        let sid = "qa-perm-claude"
         var released = 0.0
-        let r = await permission("qa-perm-activate", "QA: permission, then app", command: "ls build") { _ in
+        func registry(_ status: String) {
+            store.applyRegistry([.init(pid: getpid(), sessionId: sid, hostId: "local_qa", parentHostId: nil, cwd: "/tmp/qa-project",
+                                       name: nil, status: status, updatedAt: Date())], replay: false)
+        }
+        let r = await permission(sid, "QA: permission, answered in Claude", command: "ls build") { _ in
+            registry("waiting")
             released = Date().timeIntervalSince1970
-            self.app.appActivated("com.anthropic.claudefordesktop")   // what NSWorkspace reports
+            registry("busy")
         }
         expect(r.output.isEmpty, "hook printed: \(r.output)")
         let after = r.endedAt - released
-        expect(after < 1.5, String(format: "hook returned %.1f s after the switch", after))
-        expect(store.session(key("qa-perm-activate"))?.permission?.replyId == nil, "the notch still offers an answer")
+        expect(after < 1.5, String(format: "hook returned %.1f s after the answer in Claude", after))
+        let s = store.session(key(sid))
+        expect(s?.permission == nil && s?.status == .working, "chat is \(String(describing: s?.status)), permission \(String(describing: s?.permission))")
+        store.applyRegistry([], replay: false)
         await clear()
         end()
     }

@@ -85,11 +85,11 @@ enum HookInstaller {
     }
 
     /// Every hook is async (never delays the agent) except PermissionRequest: an answer from the notch
-    /// can only be returned by a synchronous hook. It waits at most ~61 s and exits at once when
+    /// can only be returned by a synchronous hook. It waits at most ~10 minutes and exits at once when
     /// VibeNotch is not running.
     static func handler(event: String) -> [String: Any] {
         if event == "PermissionRequest" {
-            return ["type": "command", "command": command(), "timeout": 90]
+            return ["type": "command", "command": command(), "timeout": 610]
         }
         return ["type": "command", "command": command(), "async": true, "timeout": 5]
     }

@@ -222,8 +222,12 @@ extension SessionStore {
                 default:
                     if st.contains("wait") || st.contains("permission") || st.contains("input") { e.kind = .inputRequest }
                 }
-                // The registry reports "busy" while a permission prompt is open: keep "waiting".
-                if e.kind == .turnStart, sessions[key]?.status == .waiting || sessions[key]?.status == .working { e.kind = .heartbeat }
+                // From "waiting" back to "busy": the request was answered (in Claude's own dialog too), so the
+                // chat works on and the notch lets its hook go. Any other "busy" while it waits or works says nothing new.
+                if e.kind == .turnStart {
+                    if prev?.contains("wait") == true { e.kind = .toolEnd }
+                    else if sessions[key]?.status == .waiting || sessions[key]?.status == .working { e.kind = .heartbeat }
+                }
             }
             apply(e, replay: replay || prev == nil, real: false)
             if let s = sessions[key], !s.live { s.live = true }

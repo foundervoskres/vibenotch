@@ -48,7 +48,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let qa = CommandLine.arguments.contains("--qa") && ProcessInfo.processInfo.environment["VIBENOTCH_ROOT"] != nil
 
     /// The app in front (a seam for `make qa`).
-    var frontApp: () -> String? = { NSWorkspace.shared.frontmostApplication?.bundleIdentifier }
 
     /// The mascot says goodbye: on the user's own Quit the notch closes its eyes, then VibeNotch quits. Not when
     /// asked to quit by another app (a new copy replacing this one, logout: an Apple event), nor in checks or demos.
@@ -146,11 +145,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         store.onReleasePermission = { [weak self] id in self?.server?.reply(id, "none", final: true) }
         store.onAnswerPermission = { [weak self] id, allow in self?.server?.reply(id, allow ? "allow" : "deny", final: true) }
         store.onResolved = { [weak self] key in self?.notch.dismissIsland(sessionKey: key) }
-        // Switching to the agent's app hands the request back to its own dialog at once.
-        NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { [weak self] note in
-            guard let id = (note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication)?.bundleIdentifier else { return }
-            MainActor.assumeIsolated { self?.appActivated(id) }
-        }
         applyPrivacy()
         NotificationCenter.default.addObserver(forName: UserDefaults.didChangeNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.applyPrivacy() }
@@ -198,11 +192,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             && (app.bundleIdentifier == me.bundleIdentifier || app.executableURL?.lastPathComponent == me.executableURL?.lastPathComponent) {
             app.terminate()
         }
-    }
-
-    /// An app came to the front: if it is an agent's, its own dialog takes over its permission requests.
-    func appActivated(_ bundleId: String) {
-        for agent in AgentInfo.known where AgentInfo.appBundleIds(agent).contains(bundleId) { store.releasePermissions(agent: agent) }
     }
 
     private func startSources() {
@@ -319,19 +308,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         codexState?.refresh()
     }
 
-    /// Socket events. A permission request whose hook waits for an answer is held only while the
-    /// answer can come from VibeNotch: the agent's chats are shown (in the notch, or in the menu bar's
-    /// list, where the waiting row has the same Deny and Allow) and the agent's app is not in front
-    /// (then its own dialog is what the user sees). Otherwise the hook is released at once and decides
-    /// nothing: the agent is never kept waiting.
+    /// Socket events. A permission request whose hook waits for an answer is held while the agent's chats
+    /// are shown (in the notch, or in the menu bar's list, where the waiting row has the same Deny and Allow),
+    /// whatever app is in front: Claude's own dialog is open at the same time, and an answer there lets the
+    /// hook go (Claude's registry turns from "waiting" to "busy"). Otherwise the hook is released at once and
+    /// decides nothing: the agent is never kept waiting.
     func receive(_ events: [AgentEvent]) {
         var events = events
         for i in events.indices {
             guard let id = events[i].replyId else { continue }
-            if Self.holdsForAnswer(agent: events[i].agent, front: frontApp(), shown: store.isShown(events[i].agent)) {
+            if store.isShown(events[i].agent) {
                 server?.reply(id, "hold", final: false)
-                // The hook waits at most 60 s; let it go a little earlier so the app's dialog follows cleanly.
-                DispatchQueue.main.asyncAfter(deadline: .now() + 55) { [weak self] in
+                // The hook waits at most 10 minutes; let it go a little earlier, so it never runs into Claude's limit.
+                // Answered in Claude's own dialog, it goes as soon as Claude's registry says so.
+                DispatchQueue.main.asyncAfter(deadline: .now() + 595) { [weak self] in
                     guard let self else { return }
                     self.server?.reply(id, "none", final: true)
                     self.store.permissionReleased(id)
@@ -357,12 +347,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard UserDefaults.standard.bool(forKey: Pref.sounds), let s = NSSound(named: name) else { return }
         s.volume = 0.5
         s.play()
-    }
-
-    /// A permission request is answered from VibeNotch only while it shows the agent's chats (`shown`)
-    /// and the agent's app is not in front; in front, its own dialog is what the user sees.
-    static func holdsForAnswer(agent: String, front: String?, shown: Bool) -> Bool {
-        shown && !(front.map { AgentInfo.appBundleIds(agent).contains($0) } ?? false)
     }
 
     /// Hooks are on by default for Claude: connected on first launch, said once in the notch.

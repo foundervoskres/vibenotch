@@ -52,7 +52,7 @@ public enum SocketClient {
     /// Sends one event and waits for answers on the same connection:
     /// VibeNotch must say `hold` within `ackTimeout` (else nil — nobody is listening), then the final
     /// answer (`allow` / `deny` / `none`) within `answerTimeout`. Never longer.
-    public static func request(_ event: AgentEvent, ackTimeout: Double = 1, answerTimeout: Double = 60,
+    public static func request(_ event: AgentEvent, ackTimeout: Double = 1, answerTimeout: Double = 600,
                                path: String = VibeNotchPaths.socket.path) -> String? {
         guard let line = event.line() else { return nil }
         let fd = socket(AF_UNIX, SOCK_STREAM, 0)
