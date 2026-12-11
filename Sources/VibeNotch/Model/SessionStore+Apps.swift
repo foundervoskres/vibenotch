@@ -107,11 +107,12 @@ extension SessionStore {
 
     /// A run of a scheduled task as its row shows it.
     struct ScheduledRun: Identifiable, Equatable {
-        enum Result: Equatable { case running, done, needsYou, failed }
+        /// `waiting`: the run is going on and waits for the user (a permission, a question) right now.
+        enum Result: Equatable { case running, waiting, done, needsYou, failed }
         let id: String   // the chat's key
         let result: Result
         let text: String
-        /// Running: when it started; otherwise when it ended.
+        /// Running or waiting: when it started; otherwise when it ended.
         let at: Date?
     }
 
@@ -128,21 +129,27 @@ extension SessionStore {
                 let result: ScheduledRun.Result
                 switch s?.status {
                 case .working?, .background?: result = .running
-                case .waiting?: result = .needsYou
+                case .waiting?: result = .waiting
                 case .error?: result = .failed
                 default: result = st.outcome?.failed == true ? .failed : st.outcome?.needsYou == true ? .needsYou : .done
                 }
                 let said = [st.outcome?.text, s?.question?.text, s?.message, s?.lastReply, s?.recap, st.title]
                     .compactMap { $0 }.first { !$0.isEmpty } ?? ""
-                return ScheduledRun(id: key, result: result, text: result == .running ? "" : said,
-                                    at: result == .running ? (s?.turnStartedAt ?? st.startedAt) : (st.turnEndedAt ?? st.activityAt))
+                let live = result == .running || result == .waiting
+                return ScheduledRun(id: key, result: result, text: result == .running ? "" : result == .waiting ? s.flatMap(Self.waitingFor) ?? said : said,
+                                    at: live ? (s?.turnStartedAt ?? st.startedAt) : (st.turnEndedAt ?? st.activityAt))
             }
+    }
+
+    /// What a waiting chat waits for, in one line: the question, or the action it asks permission for ("Update scheduled task").
+    static func waitingFor(_ s: AgentSession) -> String? {
+        s.question?.text ?? s.request?.name.map { L.action($0) }
     }
 
     /// What the Scheduled line's dot says of a task: its last run failed, or stopped on something only the
     /// user can do, and has not been opened since. Opened, it is known: the list still shows how it ended.
     func lastRunNews(_ task: String) -> ScheduledRun.Result? {
-        guard let run = runs(of: task, limit: 1).first, run.result == .failed || run.result == .needsYou,
+        guard let run = runs(of: task, limit: 1).first, run.result == .failed || run.result == .needsYou || run.result == .waiting,
               isUnseen(run.id) else { return nil }
         return run.result
     }

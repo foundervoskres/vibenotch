@@ -174,7 +174,7 @@ enum Gallery {
                 sample(t("Scheduled tasks, one opened to its runs", "Задачи по расписанию, одна раскрыта до запусков"), "scheduled") { _, ui in
                     ui.mode = .expanded
                     ui.scheduleOpen = true
-                    ui.openTasks = ["test-sweep"]
+                    ui.openTasks = ["release-check"]
                 },
                 sample(t("The Mac", "Mac"), "claude") { _, ui in
                     ui.mode = .expanded

@@ -52,7 +52,7 @@ struct ScheduleRow: View {
                     let news = tasks.compactMap { store.lastRunNews($0.id) }
                     if news.contains(.failed) {
                         StatusDot(color: Theme.red).help(L.t("schedule.failed"))
-                    } else if news.contains(.needsYou) {
+                    } else if news.contains(.needsYou) || news.contains(.waiting) {
                         StatusDot(color: Theme.amber).help(L.t("schedule.needsYou"))
                     }
                     Spacer(minLength: 8)
@@ -122,8 +122,9 @@ struct ScheduleRow: View {
 }
 
 /// A task, as a chat's row: the agent's icon, with a dot only while it runs or its last run has news for you
-/// (failed, needs you; until opened), its name and the chevron of its runs, what its last run came to (before
-/// the first one, its schedule), and when. Its schedule is in the tooltip; a click opens its page in Claude.
+/// (waits for you now, failed, needs you; until opened), its name and the chevron of its runs, and when. The
+/// second line is its schedule and next run while all is well; else what is going on: running, what the run
+/// waits for, or what it came to. A click opens its page in Claude.
 private struct TaskLine: View {
     let task: ScheduledTask
     let runs: [SessionStore.ScheduledRun]
@@ -133,9 +134,14 @@ private struct TaskLine: View {
     private let hover = State(initialValue: false)
 
     var body: some View {
-        let running = model.store.isRunning(task.id)
+        let running = model.store.isRunning(task.id)   // waiting for you included
+        let waiting = runs.first?.result == .waiting
         let news = running ? nil : model.store.lastRunNews(task.id)
-        let dot: SessionStatus? = running ? .working : news.map { $0 == .failed ? .error : .waiting }
+        let dot: SessionStatus? = waiting ? .waiting : running ? .working : news.map { $0 == .failed ? .error : .waiting }
+        let line = waiting ? runs.first.flatMap { $0.text.isEmpty ? nil : $0.text } ?? L.t("island.permission")
+            : running ? L.t("schedule.runningNow")
+            : news != nil ? runs.first?.text ?? schedule
+            : schedule ?? runs.first?.text
         HStack(spacing: 10) {
             ZStack(alignment: .bottomTrailing) {
                 AgentBadge(agent: AgentInfo.claude, size: 30)
@@ -149,13 +155,13 @@ private struct TaskLine: View {
                         .foregroundStyle(Theme.text).lineLimit(1).truncationMode(.tail)
                     if !runs.isEmpty { chevron }
                 }
-                if let line = running ? L.t("schedule.runningNow") : runs.first?.text ?? schedule, !line.isEmpty {
+                if let line, !line.isEmpty {
                     Text(line).font(.system(size: 11.5))
-                        .foregroundStyle(news == .needsYou ? Theme.text.opacity(0.85) : Theme.secondary).lineLimit(1)
+                        .foregroundStyle(waiting || news == .needsYou ? Theme.text.opacity(0.85) : Theme.secondary).lineLimit(1)
                 }
             }
             Spacer(minLength: 8)
-            if running { Spinner(still: model.ui.reduceMotion).frame(width: 14, height: 14).padding(.trailing, -4) }
+            if running, !waiting { Spinner(still: model.ui.reduceMotion).frame(width: 14, height: 14).padding(.trailing, -4) }
             // Running (waiting for you included): since its chat's turn began, or (that start not seen, e.g. after a
             // restart) since the run's chat was created.
             let latest = running ? model.store.latestRun(task.id) : nil
@@ -170,7 +176,7 @@ private struct TaskLine: View {
         .contentShape(Rectangle())
         .onHover { hover.wrappedValue = $0 }
         .onTapGesture { DeepLink.openScheduledTask(task.id) }
-        .help([schedule, L.t("schedule.openTask")].compactMap { $0 }.joined(separator: "\n"))
+        .help([schedule == line ? nil : schedule, L.t("schedule.openTask")].compactMap { $0 }.joined(separator: "\n"))
     }
 
     private var chevron: some View {
@@ -217,7 +223,7 @@ private struct RunLine: View {
                 switch run.result {
                 case .running: Spinner(still: model.ui.reduceMotion)
                 case .done: Image(systemName: "checkmark.circle").font(.system(size: 11))
-                case .needsYou: Image(systemName: "exclamationmark.circle").font(.system(size: 11))
+                case .needsYou, .waiting: Image(systemName: "exclamationmark.circle").font(.system(size: 11))
                 case .failed: Image(systemName: "xmark.circle").font(.system(size: 11))
                 }
             }
@@ -228,7 +234,7 @@ private struct RunLine: View {
                 .lineLimit(1).truncationMode(.tail)
             Spacer(minLength: 4)
             if let at = run.at {
-                Text(run.result == .running ? Fmt.elapsed(since: at, now: now) : Fmt.age(since: at, now: now, ago: true))
+                Text(run.result == .running || run.result == .waiting ? Fmt.elapsed(since: at, now: now) : Fmt.age(since: at, now: now, ago: true))
                     .font(.system(size: 11)).monospacedDigit().foregroundStyle(Theme.secondary)
             }
         }

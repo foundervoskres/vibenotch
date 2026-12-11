@@ -153,6 +153,25 @@ import VibeNotchKit
         #expect(store.lastRunNews("nightly") == .failed)
     }
 
+    /// A run that waits for you right now says what for (the action, not its arguments), timed from its start.
+    @Test func aWaitingRunSaysWhatItWaitsFor() {
+        let store = SessionStore()
+        let start = Date().addingTimeInterval(-600)
+        var st = AppChatState(agent: "claude-code", sessionId: "w", title: "Nightly")
+        st.scheduledTaskId = "nightly"
+        store.appStates["claude-code:w"] = st
+        store.apply(AgentEvent(agent: "claude-code", session: "w", kind: .turnStart, ts: start, cwd: "/p"))
+        var p = AgentEvent(agent: "claude-code", session: "w", kind: .permissionRequest, ts: start.addingTimeInterval(5), cwd: "/p")
+        p.tool = .init(name: "mcp__scheduled-tasks__update_scheduled_task", summary: "x")
+        p.detail = "enabled: false"
+        store.apply(p)
+        let run = store.runs(of: "nightly").first
+        #expect(run?.result == .waiting)
+        #expect(run?.text == L.action("mcp__scheduled-tasks__update_scheduled_task"))
+        #expect(run?.at == start)
+        #expect(store.lastRunNews("nightly") == .waiting)
+    }
+
     /// In the chat list too, a run that needs you is amber until opened, and then says why in grey; a summary
     /// of an earlier answer says nothing of this one.
     @Test func aRunThatNeedsYouIsAmberInTheListUntilOpened() {

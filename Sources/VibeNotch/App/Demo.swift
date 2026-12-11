@@ -113,10 +113,14 @@ enum Demo {
             }
             store.scheduledTasks = [task("dependency-audit", "Morning dependency audit", "0 9 * * *", ranHoursAgo: 3),
                                     task("test-sweep", "Evening test sweep", "30 18 * * 1-5", ranHoursAgo: 20),
-                                    task("changelog", "Weekly changelog draft", "0 10 * * 1", ranHoursAgo: nil)]
+                                    task("changelog", "Weekly changelog draft", "0 10 * * 1", ranHoursAgo: nil),
+                                    task("release-check", "Release readiness check", "0 */2 * * *", ranHoursAgo: 0),
+                                    task("security", "Security review", "0 11 * * 5", ranHoursAgo: 2)]
             for (task, id, title, status) in [("dependency-audit", "s1", "Morning dependency audit", SessionStatus.idle),
                                               ("test-sweep", "s2", "Evening test sweep", .error),
-                                              ("changelog", "s3", "Weekly changelog draft", .working)] {
+                                              ("changelog", "s3", "Weekly changelog draft", .working),
+                                              ("release-check", "s4", "Release readiness check", .waiting),
+                                              ("security", "s5", "Security review", .idle)] {
                 chat("claude-code", id, "tools", title, status)
                 store.sessions["claude-code:\(id)"]?.scheduledTask = task
                 store.latestRuns[task] = "claude-code:\(id)"
@@ -128,6 +132,9 @@ enum Demo {
             run("test-sweep", "s2b", "Evening test sweep", hoursAgo: 44, .init(text: "All 412 tests passed"))
             run("changelog", "s3", "Weekly changelog draft", hoursAgo: 0)
             run("changelog", "s3b", "Weekly changelog draft", hoursAgo: 168, .init(text: "Draft written to CHANGELOG.md"))
+            run("release-check", "s4", "Release readiness check", hoursAgo: 0)
+            run("release-check", "s4b", "Release readiness check", hoursAgo: 2, .init(text: "Ready to ship; no blockers"))
+            run("security", "s5", "Security review", hoursAgo: 2, .init(needsYou: true, text: "Rotate the leaked staging key"))
         }
 
         /// Chats that set a timer to wake them (made up): a one-off in about 40 minutes, a loop every 20.
