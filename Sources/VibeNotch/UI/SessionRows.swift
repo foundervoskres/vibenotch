@@ -459,20 +459,16 @@ struct SessionRow: View {
             Text(s.question!.text).font(.system(size: 11.5)).foregroundStyle(Theme.text.opacity(0.85))
                 .lineLimit(2).fixedSize(horizontal: false, vertical: true)
         case .waiting:
-            // The same for every tool: what it asks to do, then what on (monospaced, it is code); else what
-            // the agent says it waits for.
-            if let p = s.request, p.name != nil || p.detail != nil {
-                VStack(alignment: .leading, spacing: 2) {
-                    if let n = p.name {
-                        Text(L.action(n)).font(.system(size: 11.5)).foregroundStyle(Theme.text.opacity(0.85)).lineLimit(1)
-                    }
-                    if let d = p.detail {
-                        Text(verbatim: CommandBox.unbroken(d))
-                            .font(.system(size: 11.5, design: .monospaced)).foregroundStyle(Theme.secondary)
-                            .lineLimit(p.name == nil ? 2 : 1).truncationMode(.middle)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                }
+            // What it asks permission for; else what the agent says it waits for.
+            if let p = s.request, let n = p.name {
+                // One line, the same for every tool: what it asks to do. What on is in the tooltip (and in the
+                // event under the notch, where Allow is decided).
+                Text(L.action(n)).font(.system(size: 11.5)).foregroundStyle(Theme.text.opacity(0.85)).lineLimit(1)
+                    .help(p.detail ?? "")
+            } else if let d = s.request?.detail {
+                Text(verbatim: CommandBox.unbroken(d))
+                    .font(.system(size: 11.5, design: .monospaced)).foregroundStyle(Theme.text.opacity(0.85))
+                    .lineLimit(1).truncationMode(.middle)
             } else {
                 Text(s.message ?? s.tool ?? L.t("island.permission"))
                     .font(.system(size: 11.5)).foregroundStyle(Theme.text.opacity(0.85)).lineLimit(1)
