@@ -156,7 +156,8 @@ private struct TaskLine: View {
             }
             Spacer(minLength: 8)
             if running { Spinner(still: model.ui.reduceMotion).frame(width: 14, height: 14).padding(.trailing, -4) }
-            if let at = running ? runs.first(where: { $0.result == .running })?.at : runs.first?.at ?? task.lastRunAt {
+            // Running (waiting for you included): since its chat's turn began, from the chat that says it runs.
+            if let at = running ? model.store.latestRun(task.id)?.session?.turnStartedAt : runs.first?.at ?? task.lastRunAt {
                 Text(running ? Fmt.elapsed(since: at, now: now) : Fmt.age(since: at, now: now, ago: true))
                     .font(.system(size: 11)).monospacedDigit().foregroundStyle(Theme.secondary)
             }
