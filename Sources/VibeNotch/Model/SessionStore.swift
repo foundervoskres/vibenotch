@@ -153,6 +153,18 @@ final class SessionStore {
         return (focusedAt ?? .distantPast) <= listed
     }
 
+    /// An answer that came while Claude had another chat open is unread at once: Claude says the same, but its
+    /// list reaches the disk about a minute later. Until then this stands, unless the chat has been opened.
+    private func isOffScreenAnswer(_ s: AgentSession) -> Bool {
+        s.endedOffScreenAt > max(appStates[s.key]?.focusedAt ?? .distantPast, s.seenAt)
+            && max(clock, Date()).timeIntervalSince(s.endedOffScreenAt) < 120
+    }
+
+    private func noteOffScreen(_ s: AgentSession, at ts: Date, replay: Bool) {
+        guard !replay, s.agent == AgentInfo.claude, appStates[s.key] != nil, let open = openChat[s.agent], open != s.key else { return }
+        s.endedOffScreenAt = max(s.endedOffScreenAt, ts)
+    }
+
     /// Read / unread as the agent's app shows it: Codex's read receipts; Claude's sidebar list, or when it
     /// cannot be read, its chat record, answered after it was last opened. Claude records only
     /// the opening of a chat, not the time spent in it, so a chat open in an app that is in front is never
@@ -163,6 +175,7 @@ final class SessionStore {
         // row follow at once.
         _ = s.appUnread
         if s.agent == AgentInfo.claude, onClaudeList(hostId: s.hostId, focusedAt: appStates[s.key]?.focusedAt) { return true }
+        if isOffScreenAnswer(s) { return true }
         if s.agent == AgentInfo.codex, let u = s.appUnread { return u }
         if isWatched(s) { return false }
         let end = s.turnEndedAt ?? .distantPast
@@ -398,6 +411,7 @@ final class SessionStore {
         if s.question == nil, let q = e.message.flatMap(ReplyText.endingQuestion) { s.question = Question(text: String(q.prefix(300))) }
         if real, ts > (s.turnEndedAt ?? .distantPast) { s.turnEndedAt = ts }
         if isWatched(s) { s.watchedAt = max(s.watchedAt, ts, Date()) }
+        if real { noteOffScreen(s, at: ts, replay: replay) }
         // History read at startup counts as seen (the fallback rule only marks new answers unread).
         if replay, ts > s.seenAt { s.seenAt = ts }
         if let list = e.tasks { reconcileTasks(s, list, at: ts) }
@@ -433,6 +447,7 @@ final class SessionStore {
         }
         // The turn ended, in a failure: unread until seen, like any answer.
         if ts > (s.turnEndedAt ?? .distantPast) { s.turnEndedAt = ts }
+        noteOffScreen(s, at: ts, replay: replay)
         setStatus(s, .error, at: ts, replay: replay)
     }
 

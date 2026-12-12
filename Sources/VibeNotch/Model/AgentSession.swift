@@ -93,6 +93,8 @@ final class AgentSession: Identifiable {
     /// Last moment this chat was the open one in its app while the app was in front. An answer that
     /// arrives while the user is looking at the chat is read, whatever the app's own record says.
     var watchedAt: Date = .distantPast
+    /// Claude: when its last turn ended while another chat was open in the app.
+    var endedOffScreenAt: Date = .distantPast
 
     /// What the chat is about: the app's title, else the session name, else the first message.
     var displayTitle: String {

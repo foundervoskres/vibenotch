@@ -66,6 +66,35 @@ import VibeNotchKit
         #expect(store.attention(run) == .done)
     }
 
+    /// Chromium saves Claude's list about a minute late: an answer in a chat that is not the open one is unread at once.
+    @Test func anAnswerOffScreenIsUnreadBeforeTheListSaysSo() {
+        let store = SessionStore()
+        store.runningAgents = [agent]
+        store.frontAgents = [agent]
+        store.claudeUnreadIds = []
+        store.applyAppStates([file("a", turnEdge: -600, focused: -120), file("open", turnEdge: -600, focused: -60)])
+        let a = store.sessions["\(agent):a"]!, open = store.sessions["\(agent):open"]!
+        func answer(_ sid: String, ago: TimeInterval) {
+            store.apply(AgentEvent(agent: agent, session: sid, kind: .turnStart, ts: Date().addingTimeInterval(-ago - 5), cwd: "/p"))
+            store.apply(AgentEvent(agent: agent, session: sid, kind: .turnEnd, ts: Date().addingTimeInterval(-ago), cwd: "/p"))
+        }
+        answer("a", ago: 1)
+        answer("open", ago: 1)
+        #expect(store.attention(a) == .done)
+        #expect(store.attention(open) == .read)
+        // Its record comes seconds later, the list still without it: unread all the same.
+        store.applyAppStates([file("a", turnEdge: -1, focused: -120)])
+        #expect(store.attention(a) == .done)
+        // Opened in Claude: read at once.
+        store.applyAppStates([file("a", turnEdge: -1, focused: 0)])
+        #expect(store.attention(a) == .read)
+        // Two minutes on, the list has had its time and decides.
+        a.endedOffScreenAt = Date().addingTimeInterval(1)
+        #expect(store.attention(a) == .done)
+        store.clock = Date().addingTimeInterval(130)
+        #expect(store.attention(a) == .read)
+    }
+
     /// An old unread chat leaves the list as soon as it is opened: the list is told, not only the next minute's tick.
     @Test func theListIsToldWhenAnUnreadChatIsOpened() {
         final class Told: @unchecked Sendable { var yes = false }
