@@ -26,8 +26,21 @@ import Testing
 
     @Test func claudeAppOutOfOrder() {
         let four = AgentPlan(steps: ["a", "b", "c", "d"].map { AgentPlan.Step($0, .pending) })
-        let p = plan(["done": [1, 2], "start": 4], from: four.applying(.mark(done: [], start: 0)))
+        let p = plan(["done": [1, 2], "start": 4], from: four.applying(.move(start: 0)))
         #expect(p?.steps.map(\.status) == [.done, .done, .pending, .active])
+        // Past the last step: back to the one skipped.
+        #expect(plan(["advance": true], from: p!)?.steps.map(\.status) == [.done, .done, .active, .done])
+    }
+
+    /// Two steps at once, as the Claude app shows them: a start leaves the other one in progress.
+    @Test func claudeAppSeveralInProgress() {
+        let two = plan(["start": 3], from: plan(three)!)
+        #expect(two?.steps.map(\.status) == [.done, .active, .active])
+        #expect(two?.current == 1)
+        #expect(plan(["done": [2]], from: two!)?.steps.map(\.status) == [.done, .done, .active])
+        // All in one call: done, then start, then advance.
+        let four = AgentPlan(steps: ["a", "b", "c", "d"].map { AgentPlan.Step($0, .pending) })
+        #expect(plan(["done": [1], "start": 2, "advance": true], from: four)?.steps.map(\.status) == [.done, .done, .active, .pending])
     }
 
     @Test func todoWriteUsesActiveForm() {

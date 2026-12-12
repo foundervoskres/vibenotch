@@ -19,16 +19,15 @@ public struct AgentPlan: Equatable, Sendable {
     /// One call: the whole list, or a move along it (Claude app only).
     public enum Update: Equatable, Sendable {
         case replace([Step])
-        /// The step in progress is done, the next pending one starts.
-        case advance
-        /// Steps (0-based) done out of order, and the one that starts.
-        case mark(done: [Int], start: Int?)
+        /// Steps (0-based) done, the one that starts, then `advance`: the step in progress is done and the
+        /// next pending one starts. By the app's own rules: a start leaves the other steps in progress.
+        case move(done: [Int] = [], start: Int? = nil, advance: Bool = false)
     }
 
     public var steps: [Step]
     public init(steps: [Step] = []) { self.steps = steps }
 
-    /// The step in progress.
+    /// The step in progress, the first one when there are several.
     public var current: Int? { steps.firstIndex { $0.status == .active } }
 
     public func applying(_ u: Update) -> AgentPlan {
@@ -36,18 +35,16 @@ public struct AgentPlan: Equatable, Sendable {
         switch u {
         case .replace(let list):
             s = list
-        case .advance:
-            if let i = current {
-                s[i].status = .done
-                if let n = s[(i + 1)...].firstIndex(where: { $0.status == .pending }) { s[n].status = .active }
-            } else if let n = s.firstIndex(where: { $0.status == .pending }) {
-                s[n].status = .active
-            }
-        case .mark(let done, let start):
+        case .move(let done, let start, let advance):
             for i in done where s.indices.contains(i) { s[i].status = .done }
-            if let st = start, s.indices.contains(st) {
-                for i in s.indices where s[i].status == .active { s[i].status = .pending }
-                s[st].status = .active
+            if let st = start, s.indices.contains(st) { s[st].status = .active }
+            guard advance else { break }
+            let i = s.firstIndex { $0.status == .active }
+            if let i { s[i].status = .done }
+            // The next one after it, else one skipped earlier.
+            let after = i.map { $0 + 1 } ?? 0
+            if let n = s[after...].firstIndex(where: { $0.status == .pending }) ?? s.firstIndex(where: { $0.status == .pending }) {
+                s[n].status = .active
             }
         }
         return AgentPlan(steps: s)
@@ -60,10 +57,8 @@ public struct AgentPlan: Equatable, Sendable {
             if let items = input["items"] as? [[String: Any]] { return steps(items, text: "content").map(Update.replace) }
             let done = (input["done"] as? [Any])?.compactMap { ($0 as? NSNumber)?.intValue }.map { $0 - 1 } ?? []
             let start = (input["start"] as? NSNumber).map { $0.intValue - 1 }
-            if !done.isEmpty || start != nil {
-                return .mark(done: done, start: start)
-            }
-            return (input["advance"] as? Bool) == true ? .advance : nil
+            let advance = (input["advance"] as? Bool) == true
+            return advance || start != nil || !done.isEmpty ? .move(done: done, start: start, advance: advance) : nil
         case "TodoWrite":
             return (input["todos"] as? [[String: Any]]).flatMap { steps($0, text: "content", active: "activeForm") }.map(Update.replace)
         case "update_plan":

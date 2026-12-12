@@ -40,10 +40,10 @@ import VibeNotchKit
         let store = store()
         store.apply(ev(.turnStart, 0))
         store.apply(ev(.toolStart, 1, plan: steps))
-        store.apply(ev(.toolStart, 2, plan: .advance))
+        store.apply(ev(.toolStart, 2, plan: .move(advance: true)))
         let s = store.sessions[key]!
         #expect(store.livePlan(s)?.current == 2)
-        store.apply(ev(.toolStart, 3, plan: .advance))
+        store.apply(ev(.toolStart, 3, plan: .move(advance: true)))
         #expect(store.livePlan(s) == nil)       // every step done
         store.apply(ev(.toolStart, 4, plan: steps))
         store.apply(ev(.turnEnd, 5))
