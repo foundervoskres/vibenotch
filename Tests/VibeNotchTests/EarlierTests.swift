@@ -18,6 +18,7 @@ import VibeNotchKit
     func store(_ states: [AppChatState]) -> SessionStore {
         let store = SessionStore()
         store.hidden = [:]
+        store.kept = [:]
         store.runningAgents = [agent]
         store.applyAppStates(states)
         return store
@@ -73,6 +74,36 @@ import VibeNotchKit
         store.markSeen(s)
         #expect(ids(store.shown) == ["fresh"])
         #expect(store.earlier.isEmpty)
+    }
+
+    /// Put back from "Earlier": it stays however long it is quiet, also after a restart, until a new turn or ×.
+    @Test func aChatPutBackStaysUntilAnswered() {
+        let store = store([state("late", hoursAgo: 2), state("other", hoursAgo: 3)])
+        defer { store.kept = [:]; store.hidden = [:] }
+        let s = store.sessions["\(agent):late"]!
+        store.putBack(s)
+        #expect(ids(store.shown) == ["late"])
+        #expect(ids(store.earlier) == ["other"])
+        // Read and plain: no dot in the notch.
+        #expect(store.attention(s) == .read && store.providerGroups.flatMap(\.dots).isEmpty)
+        // Opening it changes nothing; three days on it is still there.
+        store.markSeen(s)
+        store.tick(now: Date().addingTimeInterval(3 * 24 * 3600))
+        #expect(ids(store.shown) == ["late"])
+        // Restarted days later: the app still lists it, and so does the notch.
+        let again = SessionStore()
+        again.runningAgents = [agent]
+        again.applyAppStates([state("late", hoursAgo: 74), state("gone", hoursAgo: 74)])
+        #expect(ids(again.shown) == ["late"])
+        // History read back is not a new turn; an answer is.
+        again.apply(AgentEvent(agent: agent, session: "late", kind: .turnStart, ts: Date().addingTimeInterval(-74 * 3600)), replay: true)
+        #expect(again.kept.count == 1)
+        again.apply(AgentEvent(agent: agent, session: "late", kind: .turnStart, ts: Date().addingTimeInterval(1)))
+        #expect(again.kept.isEmpty)
+        // × takes it away as any other.
+        store.putBack(s)
+        store.hide(s)
+        #expect(store.shown.isEmpty && store.kept.isEmpty)
     }
 
     /// Merely opening an old chat is no activity: Claude moves `lastActivityAt` and, for a command cut off with

@@ -61,7 +61,7 @@ extension SessionStore {
     /// then under "Earlier". A subagent's thread is not the user's chat.
     private func addFromApp(_ st: AppChatState, key: String) {
         guard !st.archived, !st.subagent, let last = [st.turnEndedAt, st.activityAt].compactMap({ $0 }).max(),
-              Date().timeIntervalSince(last) < unreadLimit else { return }
+              Date().timeIntervalSince(last) < unreadLimit || kept[key] != nil else { return }
         let s = AgentSession(agent: st.agent, sessionId: st.sessionId, now: last)
         s.cwd = st.cwd
         s.parentHostId = st.parentHostId
@@ -287,8 +287,16 @@ extension SessionStore {
 
     // MARK: User actions
 
-    func hide(_ s: AgentSession) { hidden[s.key] = Date() }
+    func hide(_ s: AgentSession) {
+        hidden[s.key] = Date()
+        if kept[s.key] != nil { kept[s.key] = nil }
+    }
 
+    /// Back into the list from "Earlier", to stay (see `kept`).
+    func putBack(_ s: AgentSession) {
+        if hidden[s.key] != nil { hidden[s.key] = nil }
+        kept[s.key] = Date()
+    }
 
     // MARK: Housekeeping
 
@@ -297,7 +305,7 @@ extension SessionStore {
         clock = now
         expireWakeups(now: now)
         let keep = max(unreadLimit, readLimit) + 3600
-        for (key, s) in sessions where !s.live {
+        for (key, s) in sessions where !s.live && kept[key] == nil {
             let quiet = now.timeIntervalSince(max(s.lastEventAt, s.lastActivityAt))
             // A turn nobody reports on any more (app quit mid-turn) is not "working" forever. One waiting
             // for the user stays: nothing is written while it waits (Codex has no process to watch).
@@ -305,6 +313,8 @@ extension SessionStore {
             if quiet > limit { sessions[key] = nil }
         }
         for (k, t) in hidden where now.timeIntervalSince(t) > 24 * 3600 { hidden[k] = nil }
+        // Put back, then deleted in the app.
+        for (k, t) in kept where sessions[k] == nil && now.timeIntervalSince(t) > 30 * 24 * 3600 { kept[k] = nil }
         // Opened parents of chats that are gone: nothing is kept for ever.
         let alive = expandedParents.filter { sessions[$0] != nil }
         if alive != expandedParents { expandedParents = alive }

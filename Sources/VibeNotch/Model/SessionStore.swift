@@ -24,6 +24,15 @@ final class SessionStore {
         didSet { UserDefaults.standard.set(hidden.mapValues { $0.timeIntervalSince1970 }, forKey: Pref.hiddenChats) }
     }
 
+    /// Chats the user put back from "Earlier", with the time: they stay in the list, read or not, until a new
+    /// turn starts in them or they are hidden. Kept across restarts.
+    var kept: [String: Date] = SessionStore.savedKept {
+        didSet { UserDefaults.standard.set(kept.mapValues { $0.timeIntervalSince1970 }, forKey: Pref.keptChats) }
+    }
+    nonisolated static var savedKept: [String: Date] {
+        (UserDefaults.standard.dictionary(forKey: Pref.keptChats) as? [String: Double] ?? [:]).mapValues { Date(timeIntervalSince1970: $0) }
+    }
+
     /// An unread chat stays until it is read, for a day at most: an answer from last night is still
     /// there in the morning, a month-old thread never read in the app does not come back.
     let unreadLimit: TimeInterval = 24 * 3600
@@ -197,7 +206,8 @@ final class SessionStore {
 
     /// The same rule for every chat, pinned or not (pinned ones only sort first):
     /// working or waiting — always; finished and unread — until read, at most `unreadLimit` (a day) after the
-    /// last activity; read — for `readLimit`; archived in the app or hidden here — never (until new activity).
+    /// last activity; read — for `readLimit`; archived in the app or hidden here — never (until new activity);
+    /// put back from "Earlier" — always.
     /// A sub-chat never stands without the chat it came from: while it is shown, so is that chat (and its
     /// own parent), however long ago that one was read — unless it was hidden or archived.
     var shown: [AgentSession] {
@@ -206,7 +216,7 @@ final class SessionStore {
             guard isShown(s), hidden[s.key] == nil, !s.archived else { return false }
             // Of a scheduled task's runs only the latest one is listed.
             if let t = s.scheduledTask, let latest = latestRuns[t], latest != s.key { return false }
-            if s.status == .working || s.status == .waiting || s.status == .background { return true }
+            if s.status == .working || s.status == .waiting || s.status == .background || kept[s.key] != nil { return true }
             let quiet = now.timeIntervalSince(s.lastActivityAt)
             return quiet < (isUnread(s) ? unreadLimit : readLimit)
         }
@@ -320,6 +330,8 @@ final class SessionStore {
             // turn also began after it was hidden (its start came from the queue).
             let began = e.kind == .turnEnd ? (s.status == .working ? s.turnStartedAt : nil) : ts
             if e.kind != .toolEnd, let h = hidden[key], let began, began > h { hidden[key] = nil }
+            // One put back goes on as usual once a new turn starts in it.
+            if e.kind != .toolEnd, let k = kept[key], let began, began > k { kept[key] = nil }
         }
         if let p = e.parent, s.parentId != p { s.parentId = p }
         if let u = e.plan {

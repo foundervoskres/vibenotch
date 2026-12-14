@@ -245,7 +245,9 @@ final class CodexChatStateSource {
     private func query() {
         guard FileManager.default.fileExists(atPath: Self.dbPath), let db = open() else { return }
         defer { sqlite3_close(db) }
-        let since = Int64((Date().timeIntervalSince1970 - 24 * 3600) * 1000)
+        // The last day, or further back for a chat put back from "Earlier" (it was at most a day old then).
+        let kept = SessionStore.savedKept.filter { $0.key.hasPrefix(AgentInfo.codex + ":") }.values.min() ?? Date()
+        let since = Int64((kept.timeIntervalSince1970 - 24 * 3600) * 1000)
         // The sidebar's title is `name` (`title` holds the start of the first message); `recency_at_ms` is the
         // last prompt; `thread_source` marks Codex's own reviewer threads, which are not the user's chats. All
         // exist in newer versions only: fall back to a query without them.

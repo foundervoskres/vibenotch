@@ -257,7 +257,7 @@ struct SessionRow: View {
     var live = true
     /// From the list's single shared ticker (every 30 s).
     var now = Date()
-    /// One of the chats that left the list: plain whatever its state, and no × (it is hidden already).
+    /// One of the chats that left the list: plain whatever its state, and no × (it is hidden already) but ↩ (put back).
     var earlier = false
     // Plain State storage: the @State macro needs Xcode's SwiftUI macro plugin, which Command Line Tools lack.
     private let hover = State(initialValue: false)
@@ -276,6 +276,7 @@ struct SessionRow: View {
         let waiting = attention == .waiting
         let hovering = live && hover.wrappedValue
         let closable = hovering && !earlier
+        let kept = !earlier && store.kept[s.key] != nil
         // One highlight for the pointer and the keyboard: the selected chat.
         let selected = live && model.ui.selected == s.key
         let nested = depth > 0
@@ -336,9 +337,26 @@ struct SessionRow: View {
                                     .font(.system(size: 11)).monospacedDigit().foregroundStyle(Theme.secondary)
                             }
                         }
-                        .opacity(closable ? 0 : 1)
+                        .opacity(hovering ? 0 : 1)
                     } else {
-                        ageLabel(attention).opacity(closable ? 0 : 1)
+                        HStack(spacing: 5) {
+                            // Put back from "Earlier": it will not leave by itself. Stays under the pointer.
+                            if kept {
+                                Image(systemName: Self.putBackIcon).font(.system(size: 11, weight: .medium)).foregroundStyle(Theme.text)
+                                    .help(L.t("kept.help"))
+                            }
+                            ageLabel(attention).fixedSize(horizontal: kept, vertical: false).opacity(hovering ? 0 : 1)
+                        }
+                    }
+                    if hovering, earlier {
+                        Button { withAnimation(model.ui.spring) { store.putBack(s) } } label: {
+                            Image(systemName: Self.putBackIcon).font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.text)
+                                .frame(width: 26, height: 26)
+                                .hudFill(Circle(), primary: false, glass: model.ui.glass)
+                                .contentShape(Circle())
+                        }
+                        .buttonStyle(.plain)
+                        .help(L.t("putBack"))
                     }
                     if closable {
                         Button { withAnimation(model.ui.spring) { store.hide(s) } } label: {
@@ -351,7 +369,7 @@ struct SessionRow: View {
                         .help(L.t("hide"))
                     }
                 }
-                .frame(width: 74, alignment: .trailing)   // fixed: the Open button next to it never jumps
+                .frame(width: kept ? nil : 74, alignment: .trailing)   // fixed: the Open button next to it never jumps
             }
             .padding(.vertical, 8)
             .frame(minHeight: nested ? Metrics.childRowHeight : 40)
@@ -388,6 +406,9 @@ struct SessionRow: View {
         .onTapGesture { DeepLink.open(s) }
         .help(s.cwd.map { ToolSummary.relativePath($0, cwd: nil) } ?? "")
     }
+
+    /// The button in "Earlier" and the mark of a chat it put back.
+    private static let putBackIcon = "arrow.uturn.backward"
 
     /// Where a row's badge starts: like a Finder sidebar, a sub-chat sits to the right of its parent,
     /// its "└" line coming down from the middle of the parent's icon.

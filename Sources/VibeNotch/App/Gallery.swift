@@ -229,6 +229,7 @@ enum Gallery {
         if let scenario { Demo.run(scenario, store: store, ui: ui) } else { store.runningAgents = ["claude-code", "codex"] }
         // Hidden here in an earlier run: shown again (only these made-up chats leave the list kept on disk).
         if store.hidden.keys.contains(where: { store.sessions[$0] != nil }) { store.hidden = store.hidden.filter { store.sessions[$0.key] == nil } }
+        if store.kept.keys.contains(where: { store.sessions[$0] != nil }) { store.kept = store.kept.filter { store.sessions[$0.key] == nil } }
         setup(store, ui)
         stores.append(store)
         let model = AppModel(store: store, system: system, ports: ports, processes: usage, ui: ui)

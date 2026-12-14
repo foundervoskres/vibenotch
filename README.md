@@ -149,6 +149,7 @@ urgent state among them: waiting, failed, working, done.
 
 A read chat leaves the list after half an hour (Settings → Chats). **Earlier**,
 under the last chat, opens the ones of the last day that left, and those you hid.
+Its ↩ puts a chat back in the list, to stay until you reply or hide it.
 
 ## Install
 
