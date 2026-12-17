@@ -24,7 +24,7 @@ final class SessionStore {
         didSet { UserDefaults.standard.set(hidden.mapValues { $0.timeIntervalSince1970 }, forKey: Pref.hiddenChats) }
     }
 
-    /// Chats the user put back from "Earlier", with the time: they stay in the list, read or not, until a new
+    /// Chats the user keeps (in the list, or put back from "Earlier"), with the time: they stay in the list, read or not, until a new
     /// turn starts in them or they are hidden. Kept across restarts.
     var kept: [String: Date] = SessionStore.savedKept {
         didSet { UserDefaults.standard.set(kept.mapValues { $0.timeIntervalSince1970 }, forKey: Pref.keptChats) }
@@ -207,7 +207,7 @@ final class SessionStore {
     /// The same rule for every chat, pinned or not (pinned ones only sort first):
     /// working or waiting — always; finished and unread — until read, at most `unreadLimit` (a day) after the
     /// last activity; read — for `readLimit`; archived in the app or hidden here — never (until new activity);
-    /// put back from "Earlier" — always.
+    /// kept by the user — always.
     /// A sub-chat never stands without the chat it came from: while it is shown, so is that chat (and its
     /// own parent), however long ago that one was read — unless it was hidden or archived.
     var shown: [AgentSession] {
@@ -330,7 +330,7 @@ final class SessionStore {
             // turn also began after it was hidden (its start came from the queue).
             let began = e.kind == .turnEnd ? (s.status == .working ? s.turnStartedAt : nil) : ts
             if e.kind != .toolEnd, let h = hidden[key], let began, began > h { hidden[key] = nil }
-            // One put back goes on as usual once a new turn starts in it.
+            // A kept one goes on as usual once a new turn starts in it.
             if e.kind != .toolEnd, let k = kept[key], let began, began > k { kept[key] = nil }
         }
         if let p = e.parent, s.parentId != p { s.parentId = p }

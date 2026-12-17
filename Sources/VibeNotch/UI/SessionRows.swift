@@ -340,17 +340,17 @@ struct SessionRow: View {
                         .opacity(hovering ? 0 : 1)
                     } else {
                         HStack(spacing: 5) {
-                            // Put back from "Earlier": it will not leave by itself. Stays under the pointer.
+                            // Kept by the user: it will not leave by itself.
                             if kept {
-                                Image(systemName: Self.putBackIcon).font(.system(size: 11, weight: .medium)).foregroundStyle(Theme.text)
-                                    .help(L.t("kept.help"))
+                                Image(systemName: Self.keepIcon).font(.system(size: 11, weight: .medium)).foregroundStyle(Theme.text)
                             }
-                            ageLabel(attention).fixedSize(horizontal: kept, vertical: false).opacity(hovering ? 0 : 1)
+                            ageLabel(attention).fixedSize(horizontal: kept, vertical: false)
                         }
+                        .opacity(hovering ? 0 : 1)
                     }
                     if hovering, earlier {
-                        Button { withAnimation(model.ui.spring) { store.putBack(s) } } label: {
-                            Image(systemName: Self.putBackIcon).font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.text)
+                        Button { withAnimation(model.ui.spring) { store.keep(s) } } label: {
+                            Image(systemName: Self.keepIcon).font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.text)
                                 .frame(width: 26, height: 26)
                                 .hudFill(Circle(), primary: false, glass: model.ui.glass)
                                 .contentShape(Circle())
@@ -359,14 +359,27 @@ struct SessionRow: View {
                         .help(L.t("putBack"))
                     }
                     if closable {
-                        Button { withAnimation(model.ui.spring) { store.hide(s) } } label: {
-                            Image(systemName: "xmark.circle.fill").font(.system(size: 15)).foregroundStyle(Theme.tertiary)
-                                // A target bigger than the glyph, so a near miss does not open the chat instead.
-                                .frame(width: 24, height: 24, alignment: .trailing)
-                                .contentShape(Rectangle())
+                        HStack(spacing: 2) {
+                            // Only a read chat leaves by itself soon, so only that one can be kept.
+                            if kept || attention == .read {
+                                Button { withAnimation(model.ui.spring) { if kept { store.unkeep(s) } else { store.keep(s) } } } label: {
+                                    Image(systemName: Self.keepIcon).font(.system(size: 12, weight: .medium))
+                                        .foregroundStyle(kept ? Theme.text : Theme.tertiary)
+                                        .frame(width: 24, height: 24)
+                                        .contentShape(Rectangle())
+                                }
+                                .buttonStyle(.plain)
+                                .help(L.t(kept ? "unkeep" : "keep"))
+                            }
+                            Button { withAnimation(model.ui.spring) { store.hide(s) } } label: {
+                                Image(systemName: "xmark.circle.fill").font(.system(size: 15)).foregroundStyle(Theme.tertiary)
+                                    // A target bigger than the glyph, so a near miss does not open the chat instead.
+                                    .frame(width: 24, height: 24, alignment: .trailing)
+                                    .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .help(L.t("hide"))
                         }
-                        .buttonStyle(.plain)
-                        .help(L.t("hide"))
                     }
                 }
                 .frame(width: kept ? nil : 74, alignment: .trailing)   // fixed: the Open button next to it never jumps
@@ -407,8 +420,8 @@ struct SessionRow: View {
         .help(s.cwd.map { ToolSummary.relativePath($0, cwd: nil) } ?? "")
     }
 
-    /// The button in "Earlier" and the mark of a chat it put back.
-    private static let putBackIcon = "arrow.uturn.backward"
+    /// Keeps a chat in the list (puts it back, in "Earlier"), and marks a kept one.
+    private static let keepIcon = "arrow.uturn.backward"
 
     /// Where a row's badge starts: like a Finder sidebar, a sub-chat sits to the right of its parent,
     /// its "└" line coming down from the middle of the parent's icon.

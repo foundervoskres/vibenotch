@@ -81,7 +81,7 @@ import VibeNotchKit
         let store = store([state("late", hoursAgo: 2), state("other", hoursAgo: 3)])
         defer { store.kept = [:]; store.hidden = [:] }
         let s = store.sessions["\(agent):late"]!
-        store.putBack(s)
+        store.keep(s)
         #expect(ids(store.shown) == ["late"])
         #expect(ids(store.earlier) == ["other"])
         // Read and plain: no dot in the notch.
@@ -101,9 +101,24 @@ import VibeNotchKit
         again.apply(AgentEvent(agent: agent, session: "late", kind: .turnStart, ts: Date().addingTimeInterval(1)))
         #expect(again.kept.isEmpty)
         // × takes it away as any other.
-        store.putBack(s)
+        store.keep(s)
         store.hide(s)
         #expect(store.shown.isEmpty && store.kept.isEmpty)
+    }
+
+    /// Kept before it left: it does not leave on time like the others; no longer kept, it goes by the usual rule.
+    @Test func aChatKeptInTheListDoesNotLeave() {
+        let store = store([state("mine", hoursAgo: 0.1), state("other", hoursAgo: 0.1)])
+        defer { store.kept = [:] }
+        let s = store.sessions["\(agent):mine"]!
+        store.keep(s)
+        #expect(Set(ids(store.shown)) == ["mine", "other"])
+        store.tick(now: Date().addingTimeInterval(5 * 3600))
+        #expect(ids(store.shown) == ["mine"])
+        #expect(ids(store.earlier) == ["other"])
+        store.unkeep(s)
+        #expect(store.shown.isEmpty)
+        #expect(Set(ids(store.earlier)) == ["mine", "other"])
     }
 
     /// Merely opening an old chat is no activity: Claude moves `lastActivityAt` and, for a command cut off with

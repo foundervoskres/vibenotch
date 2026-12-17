@@ -289,14 +289,16 @@ extension SessionStore {
 
     func hide(_ s: AgentSession) {
         hidden[s.key] = Date()
-        if kept[s.key] != nil { kept[s.key] = nil }
+        unkeep(s)
     }
 
-    /// Back into the list from "Earlier", to stay (see `kept`).
-    func putBack(_ s: AgentSession) {
+    /// To stay in the list, also back from "Earlier" (see `kept`).
+    func keep(_ s: AgentSession) {
         if hidden[s.key] != nil { hidden[s.key] = nil }
         kept[s.key] = Date()
     }
+
+    func unkeep(_ s: AgentSession) { if kept[s.key] != nil { kept[s.key] = nil } }
 
     // MARK: Housekeeping
 
@@ -313,7 +315,7 @@ extension SessionStore {
             if quiet > limit { sessions[key] = nil }
         }
         for (k, t) in hidden where now.timeIntervalSince(t) > 24 * 3600 { hidden[k] = nil }
-        // Put back, then deleted in the app.
+        // Kept, then deleted in the app.
         for (k, t) in kept where sessions[k] == nil && now.timeIntervalSince(t) > 30 * 24 * 3600 { kept[k] = nil }
         // Opened parents of chats that are gone: nothing is kept for ever.
         let alive = expandedParents.filter { sessions[$0] != nil }
