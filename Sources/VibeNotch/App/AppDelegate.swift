@@ -29,6 +29,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     var server: EventServer?
     var claude: ClaudeSource?
     var codex: CodexSource?
+    private var deepseek: DeepSeekSource?
     private var pins: PinsSource?
     private var claudeState: ClaudeChatStateSource?
     private var codexState: CodexChatStateSource?
@@ -239,6 +240,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             DispatchQueue.main.async { self?.store.apply(events, replay: replay) }
         }
         codex?.start()
+        deepseek = DeepSeekSource { [weak self] events, replay, states in
+            self?.store.apply(events, replay: replay)
+            self?.store.applyAppStates(states)
+        }
+        deepseek?.start()
     }
 
     /// The shortcut is the lock plus opening: open it locked, or close and unlock it. Opened this way,
@@ -306,6 +312,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         claude?.refresh()
         claudeState?.refresh()
         codexState?.refresh()
+        deepseek?.refresh()
     }
 
     /// Socket events. A permission request whose hook waits for an answer is held while the agent's chats

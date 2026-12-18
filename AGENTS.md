@@ -32,7 +32,7 @@ process. When in doubt, choose the option with fewer parts.
   Right in the notch.* Say what it shows and lets you do (see every chat,
   allow, jump, stop a port); never that it runs, manages or orchestrates
   agents. Speak of *your agents' chats*, not of one provider; where support
-  is stated, name it: Claude and Codex today, more agents are coming. Never
+  is stated, name it: Claude, Codex and DeepSeek today, more agents are coming. Never
   that it already works with any agent.
 - Icon and mascot: the black notch hanging from the top edge of a light tile
   (graphite in dark mode), its two eyes the status dots. It has no name of its

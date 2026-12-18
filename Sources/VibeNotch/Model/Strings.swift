@@ -77,7 +77,7 @@ enum L {
 
     static let en: [String: String] = [
         "no.sessions": "No chats right now",
-        "no.sessions.hint": "Chats from Claude and Codex appear here by themselves.",
+        "no.sessions.hint": "Chats from Claude, Codex and DeepSeek appear here by themselves.",
         "open": "Open",
         "allow": "Allow",
         "deny": "Deny",
@@ -168,7 +168,7 @@ enum L {
 
     static let ru: [String: String] = [
         "no.sessions": "Сейчас нет чатов",
-        "no.sessions.hint": "Чаты Claude и Codex появятся здесь сами.",
+        "no.sessions.hint": "Чаты Claude, Codex и DeepSeek появятся здесь сами.",
         "open": "Открыть",
         "allow": "Разрешить",
         "deny": "Отклонить",

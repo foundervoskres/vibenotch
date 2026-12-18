@@ -27,6 +27,10 @@ public enum VibeNotchPaths {
         if let v = ProcessInfo.processInfo.environment["CODEX_HOME"], !v.isEmpty { return URL(fileURLWithPath: v) }
         return home.appendingPathComponent(".codex", isDirectory: true)
     }
+    public static var deepseekHome: URL {
+        if let r = qaRoot { return r.appendingPathComponent("deepseek", isDirectory: true) }
+        return home.appendingPathComponent(".dsh", isDirectory: true)
+    }
 
     public static func ensureSupportDirectory() {
         let fm = FileManager.default

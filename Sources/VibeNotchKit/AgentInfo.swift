@@ -3,12 +3,14 @@
 public enum AgentInfo {
     public static let claude = "claude-code"
     public static let codex = "codex"
-    public static let known = [claude, codex]
+    public static let deepseek = "deepseek"
+    public static let known = [claude, codex, deepseek]
 
     public static func shortName(_ agent: String) -> String {
         switch agent {
         case claude: return "Claude"
         case codex: return "Codex"
+        case deepseek: return "DeepSeek"
         default: return agent.prefix(1).uppercased() + agent.dropFirst()
         }
     }
@@ -18,6 +20,7 @@ public enum AgentInfo {
         switch agent {
         case claude: return ["com.anthropic.claudefordesktop"]
         case codex: return ["com.openai.codex", "com.openai.chat"]
+        case deepseek: return ["com.deepseek.dsh"]
         default: return []
         }
     }

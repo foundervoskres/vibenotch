@@ -78,12 +78,16 @@ final class SessionStore {
     /// The chat open in an app that is in front is being looked at right now.
     func noteWatched(at now: Date = Date()) {
         for agent in frontAgents {
+            if agent == AgentInfo.deepseek {
+                for s in sessions.values where s.agent == agent && s.watchedAt < now { s.watchedAt = now }
+            }
             if let key = openChat[agent], let s = sessions[key], s.watchedAt < now { s.watchedAt = now }
         }
     }
 
+    /// DeepSeek does not say which chat is open: with its app in front, any of them may be.
     func isWatched(_ s: AgentSession) -> Bool {
-        frontAgents.contains(s.agent) && openChat[s.agent] == s.key
+        frontAgents.contains(s.agent) && (openChat[s.agent] == s.key || s.agent == AgentInfo.deepseek)
     }
 
     func updateOpenChat(_ agent: String) {

@@ -29,8 +29,8 @@ brew install --cask foundervoskres/vibenotch/vibenotch
 ```
 
 Install it and your chats are there. No macOS permissions, no account, no tracking:
-your chats never leave your Mac. Free and open source. Works with Claude
-and Codex today; more agents are coming.
+your chats never leave your Mac. Free and open source. Works with Claude,
+Codex and DeepSeek today; more agents are coming.
 
 <p align="center">
   <img src="docs/images/demo.gif" width="680" alt="The panel opening from the notch: every chat, its background work, the schedule and the Mac">
@@ -122,14 +122,17 @@ events instead of polling.
 
 ## Works with
 
-| | Claude<br><sub>desktop app's Code tab</sub> | Claude Code<br><sub>in a terminal</sub> | Codex<br><sub>in the ChatGPT app</sub> |
-|---|:---:|:---:|:---:|
-| Live status, sub-chats, the agent's plan | ✓ | ✓ | ✓ |
-| Background commands and subagents (*done means done*) | ✓ | ✓ | — |
-| Click to open the exact chat | ✓ | brings Claude forward | ✓ |
-| Allow / Deny from the notch or the menu bar | ✓ | shown, answered in the terminal | asks in ChatGPT |
-| A question mid-turn counts as waiting | ✓ | ✓ | — |
-| Scheduled tasks | ✓ | — | — |
+| | Claude<br><sub>desktop app's Code tab</sub> | Claude Code<br><sub>in a terminal</sub> | Codex<br><sub>in the ChatGPT app</sub> | DeepSeek<br><sub>DeepSeek Harness app</sub> |
+|---|:---:|:---:|:---:|:---:|
+| Live status, sub-chats, the agent's plan | ✓ | ✓ | ✓ | no sub-chats |
+| Background commands and subagents (*done means done*) | ✓ | ✓ | — | — |
+| Click to open the exact chat | ✓ | brings Claude forward | ✓ | brings DeepSeek forward |
+| Allow / Deny from the notch or the menu bar | ✓ | shown, answered in the terminal | asks in ChatGPT | not shown |
+| A question mid-turn counts as waiting | ✓ | ✓ | — | ✓ |
+| Scheduled tasks | ✓ | — | — | — |
+
+DeepSeek Harness is new and does not say when a chat waits for a permission, so such a chat reads as
+working.
 
 The standalone Codex CLI is not supported. Any other agent or script can report to VibeNotch over a local
 socket — see [Other agents](#other-agents).
@@ -161,7 +164,8 @@ brew install --cask foundervoskres/vibenotch/vibenotch
 
 Needs macOS 14 or later on Apple silicon. Best on a MacBook with a notch;
 elsewhere it lives in the menu bar. On first launch VibeNotch connects to
-Claude's hooks and says so once in the notch. Codex needs no setup.
+Claude's hooks and says so once in the notch. Codex and
+DeepSeek need no setup.
 
 **Updates.** When a new version is out, a line at the bottom of the panel says
 so. **Update** installs it through Homebrew and starts VibeNotch again.
@@ -206,7 +210,7 @@ is already gone, leftover hook entries do nothing.
 ## How it works
 
 - **The agents' own files** — Claude's session registry and transcripts,
-  Codex's rollouts. Only newly appended bytes are read, woken by FSEvents and
+  Codex's rollouts, DeepSeek's chat summaries. Only newly appended bytes are read, woken by FSEvents and
   kqueue.
 - **The apps' local state, read-only** — titles, read/unread, archive and pins,
   so the notch agrees with the app.
