@@ -111,7 +111,8 @@ enum Gallery {
         }
         return [
             Section(id: t("Closed notch", "Закрытая чёлка"), samples: [
-                sample(t("One provider", "Один провайдер"), "claude") { _, _ in },
+                sample(t("One provider", "Один провайдер"), "claude") { store, _ in store.runningAgents = ["claude-code"] },
+                sample(t("One provider, two apps running", "Один провайдер, запущено два приложения"), "claude") { _, _ in },
                 sample(t("Two providers", "Два провайдера"), "both") { _, _ in },
                 sample(t("Claude in front", "Claude впереди"), "open") { _, _ in },
                 sample(t("Many chats: the dots that fit", "Много чатов: сколько точек влезает"), "many") { store, _ in

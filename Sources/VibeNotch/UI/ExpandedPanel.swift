@@ -89,7 +89,7 @@ struct Header: View {
             let w = groups.isEmpty ? 0 : MenuBarLabel.width(for: groups) - 2 * MenuBarLabel.pad
             firstX = (ui.expandedOuterWidth - w) / 2
         } else {
-            let l = CollapsedWings.layout(groups, ui: ui)
+            let l = CollapsedWings.layout(groups, apps: model.store.runningAgents.count, ui: ui)
             let inWings = (l.markX + l.dotsX).min() ?? ui.collapsedWidth / 2
             firstX = (ui.expandedOuterWidth - ui.collapsedWidth) / 2 + inWings
         }

@@ -6,7 +6,8 @@ import SwiftUI
 
 /// Only provider marks and one dot per visible chat. The hardware notch separates providers:
 /// the first active provider sits in the left wing (dots, then its mark at the notch edge),
-/// the second in the right wing (mark at the notch edge, then dots).
+/// the second in the right wing (mark at the notch edge, then dots). With one agent app running, its dots
+/// take the right wing; with several they stay next to their mark, so it is clear whose they are.
 struct CollapsedWings: View {
     let model: AppModel
 
@@ -22,8 +23,8 @@ struct CollapsedWings: View {
         return max(1, Int((room + 4) / 12))
     }
 
-    /// One provider: its mark in the left wing at the notch edge, its dots in the right wing at the notch edge.
-    /// Two: the first provider's dots move next to its mark on the left; the second takes the right wing.
+    /// The first provider: its mark in the left wing at the notch edge, its dots next to it, or (`split`) in the
+    /// right wing at the notch edge. The second takes the right wing.
     struct Layout: Equatable {
         var markX: [CGFloat] = []
         var dotsX: [CGFloat] = []
@@ -32,18 +33,20 @@ struct CollapsedWings: View {
         var count: [Int] = []
     }
 
-    static func layout(_ groups: [SessionStore.ProviderGroup], ui: NotchUIState) -> Layout {
+    /// `apps`: how many agents' apps are running.
+    static func layout(_ groups: [SessionStore.ProviderGroup], apps: Int, ui: NotchUIState) -> Layout {
+        let split = groups.count == 1 && apps < 2
         let notchStart = ui.earRadius + ui.wingWidth
         let notchEnd = notchStart + ui.notchWidth
         var l = Layout()
         for (i, g) in groups.enumerated() {
-            let n = min(g.dots.count, capacity(alone: i == 0 && groups.count == 1, wing: ui.wingWidth))
+            let n = min(g.dots.count, capacity(alone: split, wing: ui.wingWidth))
             let w = dotsWidth(n)
             l.count.append(n)
             if i == 0 {
                 let mx = notchStart - notchGap - mark
                 l.markX.append(mx)
-                if groups.count == 1 {
+                if split {
                     l.dotsX.append(notchEnd + notchGap); l.leftDots.append(false)
                 } else {
                     l.dotsX.append(mx - gap - w); l.leftDots.append(true)
@@ -61,7 +64,7 @@ struct CollapsedWings: View {
     var body: some View {
         let ui = model.ui
         let groups = model.store.providerGroups
-        let l = Self.layout(groups, ui: ui)
+        let l = Self.layout(groups, apps: model.store.runningAgents.count, ui: ui)
         ZStack(alignment: .topLeading) {
             ForEach(Array(groups.enumerated()), id: \.element.agent) { i, g in
                 ProviderMark(group: g, model: model)
