@@ -525,12 +525,14 @@ struct SessionRow: View {
                 Text(r).font(.system(size: 11.5)).foregroundStyle(Theme.secondary).lineLimit(1)
             }
         case .background:
-            // Waiting for its tasks, or for a timer it set to wake it. Opened, the tasks are the rows below.
+            // What it waits for: its tasks (opened, they are the rows below), a timer it set to wake it, or both.
             let tasks = s.waitedTasks
-            let wake = tasks.isEmpty ? s.wakeAt.map { Fmt.wake($0, every: s.wakeEvery, now: now) } : nil
             let commands = tasks.filter(\.isCommand).count
-            if !(expanded && !tasks.isEmpty) {
-                Text(wake ?? L.background(agents: tasks.count - commands, commands: commands))
+            let work = tasks.isEmpty || expanded ? nil : L.background(agents: tasks.count - commands, commands: commands)
+            let wake = s.wakeAt.map { Fmt.wake($0, every: work == nil ? s.wakeEvery : nil, now: now) }
+            let line = [work, work == nil ? wake : wake.map { $0.prefix(1).lowercased() + $0.dropFirst() }].compactMap { $0 }
+            if !line.isEmpty {
+                Text(line.joined(separator: " · "))
                     .font(.system(size: 11.5)).foregroundStyle(Theme.secondary).lineLimit(1)
             }
         case .working:
