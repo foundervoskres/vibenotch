@@ -96,8 +96,9 @@ extension SessionStore {
 
     // MARK: Wake-ups
 
-    /// Background work to wait for. A timer is not: the turn is done, its answer is here.
-    func waitsInBackground(_ s: AgentSession) -> Bool { !s.waitedTasks.isEmpty }
+    /// Background work to wait for before the chat is done. With a timer set the agent has said itself when it
+    /// comes back, whatever still runs (maybe for hours): its answer is here, so it is done now.
+    func waitsInBackground(_ s: AgentSession) -> Bool { !s.waitedTasks.isEmpty && s.wakeAt == nil }
 
     /// The agent's whole list of timers (from the end of its turn): the earliest next firing is kept.
     /// The chat is done like any other; once read, it shows when it wakes (see `attention`).

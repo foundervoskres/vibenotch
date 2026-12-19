@@ -87,7 +87,9 @@ final class AgentSession: Identifiable {
     var waitedTasks: [RunningTask] { tasks.filter { !$0.isServer } }
     /// Something in the chat runs right now: its own turn, or background work it waits for (a timer
     /// that will wake it is not running). Its row spins.
-    var isRunningWork: Bool { status == .working || (status == .background && !waitedTasks.isEmpty) }
+    var isRunningWork: Bool { status == .working || ((status == .background || status == .idle) && !waitedTasks.isEmpty) }
+    /// Its turn is over, but not the chat: a timer will wake it, or its work still runs.
+    var goesOn: Bool { wakeAt != nil || !waitedTasks.isEmpty }
     /// Fallback read rule (no app data): read once the user opened it from the notch or wrote in it.
     var seenAt: Date = .distantPast
     /// Last moment this chat was the open one in its app while the app was in front. An answer that

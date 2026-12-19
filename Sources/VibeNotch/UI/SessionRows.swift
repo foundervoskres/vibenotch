@@ -286,7 +286,8 @@ struct SessionRow: View {
         // its sub-chats too; opened, they speak for themselves.
         let quiet = attention == .read && !(collapsed && row?.subtree != .read)
         // Spins while anything in it runs: its own turn, or, collapsed, a sub-chat's.
-        let spins = s.isRunningWork || (collapsed && (row?.subtree == .working || row?.subtree == .background))
+        // Not while its answer is news: done first.
+        let spins = (s.isRunningWork && attention != .done && attention != .needsYou) || (collapsed && (row?.subtree == .working || row?.subtree == .background))
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: nested ? 8 : 10) {
                 leading(spacing: nested ? 8 : 10)

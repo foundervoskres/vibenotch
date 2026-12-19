@@ -41,19 +41,25 @@ import VibeNotchKit
         #expect(store.shown.contains { $0 === s })
     }
 
-    /// A command still runs: not done, timer or not; done when it ends.
-    @Test func workStillRunningComesFirst() {
+    /// A command still runs, maybe for hours; the agent set when it comes back: done now, once, whichever
+    /// source tells the end first. Read: in the background, with both.
+    @Test(arguments: [false, true]) func doneWithACommandRunning(transcriptFirst: Bool) {
         let (store, islands) = store()
         store.apply(ev(.turnStart, 30))
         var bash = ev(.toolEnd, 20)
-        bash.task = .init(id: "t", description: "Build", type: "shell")
+        bash.task = .init(id: "t", description: "Record memory", type: "shell")
         store.apply(bash)
+        if transcriptFirst { store.apply(ev(.turnEnd)) }
         store.apply(ev(.turnEnd, wakeups: [oneOff("a", minutes: 40)]))
         let s = store.sessions["claude-code:s1"]!
-        #expect(s.status == .background && islands().isEmpty)
-        store.taskEnded(key: s.key, id: "t")
-        store.finishIfQuiet(s)
         #expect(store.attention(s) == .done && islands().map(\.kind) == [.done])
+        s.watchedAt = Date()
+        #expect(store.attention(s) == .background && s.isRunningWork)
+        // The timer passed without waking it: the command still runs, so the chat stays.
+        store.tick(now: s.wakeAt!.addingTimeInterval(61))
+        #expect(store.attention(s) == .background)
+        store.taskEnded(key: s.key, id: "t")
+        #expect(store.attention(s) == .read && islands().count == 1)
     }
 
     @Test func earliestOfSeveral() {

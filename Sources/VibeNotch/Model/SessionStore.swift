@@ -204,8 +204,8 @@ final class SessionStore {
         case .background: return .background
         case .error: return isUnread(s) ? .error : .read
         // A turn that ended with a question is over like any other: the question only marks its row.
-        // Read, with a timer set: in the background until it wakes.
-        case .idle: return isUnread(s) ? (s.needsYou != nil ? .needsYou : .done) : s.wakeAt != nil ? .background : .read
+        // Read, with a timer set or work still running: in the background until it goes on.
+        case .idle: return isUnread(s) ? (s.needsYou != nil ? .needsYou : .done) : s.goesOn ? .background : .read
         }
     }
 
@@ -221,7 +221,7 @@ final class SessionStore {
             guard isShown(s), hidden[s.key] == nil, !s.archived else { return false }
             // Of a scheduled task's runs only the latest one is listed.
             if let t = s.scheduledTask, let latest = latestRuns[t], latest != s.key { return false }
-            if s.status == .working || s.status == .waiting || s.status == .background || s.wakeAt != nil || kept[s.key] != nil { return true }
+            if s.status == .working || s.status == .waiting || s.status == .background || s.goesOn || kept[s.key] != nil { return true }
             let quiet = now.timeIntervalSince(s.lastActivityAt)
             return quiet < (isUnread(s) ? unreadLimit : readLimit)
         }
