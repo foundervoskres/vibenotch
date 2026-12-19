@@ -33,7 +33,7 @@ import VibeNotchKit
         store.apply(ev(.turnEnd, 200))
         let s = store.sessions["claude-code:s1"]!
         dueNow(store, s)
-        #expect(s.status == .background)
+        #expect(s.status == .idle)
         #expect(s.wakeAt != nil)
         let before = islands().count
 

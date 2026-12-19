@@ -80,7 +80,7 @@ final class AgentSession: Identifiable {
     /// Ids of tasks already over: a late list from the agent never brings them back.
     @ObservationIgnored var finishedTasks: Set<String> = []
     /// When a timer the agent set (CronCreate, ScheduleWakeup, /loop) will wake the chat — the earliest —
-    /// and, for a repeating one, how often in words ("every 20 minutes"). Until then it is in the background.
+    /// and, for a repeating one, how often in words ("every 20 minutes"). Once its answer is read, it is in the background until then.
     var wakeAt: Date?
     var wakeEvery: String?
     /// What the chat waits for: its running tasks, servers excluded.

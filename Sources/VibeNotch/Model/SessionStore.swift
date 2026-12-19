@@ -204,14 +204,15 @@ final class SessionStore {
         case .background: return .background
         case .error: return isUnread(s) ? .error : .read
         // A turn that ended with a question is over like any other: the question only marks its row.
-        case .idle: return !isUnread(s) ? .read : s.needsYou != nil ? .needsYou : .done
+        // Read, with a timer set: in the background until it wakes.
+        case .idle: return isUnread(s) ? (s.needsYou != nil ? .needsYou : .done) : s.wakeAt != nil ? .background : .read
         }
     }
 
     /// The same rule for every chat, pinned or not (pinned ones only sort first):
     /// working or waiting — always; finished and unread — until read, at most `unreadLimit` (a day) after the
     /// last activity; read — for `readLimit`; archived in the app or hidden here — never (until new activity);
-    /// kept by the user — always.
+    /// kept by the user, or with a timer that will wake it — always.
     /// A sub-chat never stands without the chat it came from: while it is shown, so is that chat (and its
     /// own parent), however long ago that one was read — unless it was hidden or archived.
     var shown: [AgentSession] {
@@ -220,7 +221,7 @@ final class SessionStore {
             guard isShown(s), hidden[s.key] == nil, !s.archived else { return false }
             // Of a scheduled task's runs only the latest one is listed.
             if let t = s.scheduledTask, let latest = latestRuns[t], latest != s.key { return false }
-            if s.status == .working || s.status == .waiting || s.status == .background || kept[s.key] != nil { return true }
+            if s.status == .working || s.status == .waiting || s.status == .background || s.wakeAt != nil || kept[s.key] != nil { return true }
             let quiet = now.timeIntervalSince(s.lastActivityAt)
             return quiet < (isUnread(s) ? unreadLimit : readLimit)
         }
@@ -432,8 +433,7 @@ final class SessionStore {
         if replay, ts > s.seenAt { s.seenAt = ts }
         if let list = e.tasks { reconcileTasks(s, list, at: ts) }
         if let w = e.wakeups { setWakeups(s, w) }
-        // Background work still running, or a timer that will wake it: the agent continues by itself,
-        // so this is not "done" yet.
+        // Background work still running: the agent continues by itself, so this is not "done" yet.
         let old = s.status
         setStatus(s, waitsInBackground(s) ? .background : .idle, at: ts, replay: replay)
         // A turn whose start VibeNotch did not see (it began before launch, or the chat looked idle

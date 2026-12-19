@@ -90,19 +90,17 @@ extension SessionStore {
     }
 
     func finishIfQuiet(_ s: AgentSession, now: Date = Date()) {
-        guard s.status == .background, !waitsInBackground(s, now: now) else { return }
+        guard s.status == .background, !waitsInBackground(s) else { return }
         setStatus(s, .idle, at: now, replay: false)
     }
 
     // MARK: Wake-ups
 
-    /// Background work to wait for, or a timer that will wake the chat (until a minute after it was due).
-    func waitsInBackground(_ s: AgentSession, now: Date = Date()) -> Bool {
-        !s.waitedTasks.isEmpty || (s.wakeAt.map { now.timeIntervalSince($0) < 60 } ?? false)
-    }
+    /// Background work to wait for. A timer is not: the turn is done, its answer is here.
+    func waitsInBackground(_ s: AgentSession) -> Bool { !s.waitedTasks.isEmpty }
 
     /// The agent's whole list of timers (from the end of its turn): the earliest next firing is kept.
-    /// A "done" already shown for this turn (another source reported its end first) is taken back.
+    /// The chat is done like any other; once read, it shows when it wakes (see `attention`).
     func setWakeups(_ s: AgentSession, _ list: [AgentEvent.Wakeup], now: Date = Date()) {
         // A one-off timer names one moment; once past, its cron would fire again a year later: whatever
         // is more than a month away is such a leftover, not a wake-up.
@@ -112,20 +110,15 @@ extension SessionStore {
         let every = next.flatMap { $0.1.text }.map { $0.prefix(1).lowercased() + $0.dropFirst() }
         if s.wakeAt != next?.0 { s.wakeAt = next?.0 }
         if s.wakeEvery != every { s.wakeEvery = every }
-        if next != nil, s.status == .idle {
-            onResolved?(s.key)
-            setStatus(s, .background, at: max(s.statusSince, now), replay: true)
-        }
     }
 
     /// Called once a minute: a timer that was due over a minute ago and did not wake the chat is
-    /// forgotten; with nothing else to wait for, the chat is done (quietly: nothing just happened).
+    /// forgotten: the chat is a read one again.
     func expireWakeups(now: Date) {
         for s in sessions.values {
             guard let at = s.wakeAt, now.timeIntervalSince(at) >= 60 else { continue }
             s.wakeAt = nil
             s.wakeEvery = nil
-            if s.status == .background, s.waitedTasks.isEmpty { setStatus(s, .idle, at: now, replay: true) }
         }
     }
 }

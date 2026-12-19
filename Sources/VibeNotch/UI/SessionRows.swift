@@ -463,7 +463,7 @@ struct SessionRow: View {
     /// A collapsed parent's dot shows the most urgent state among it and its sub-chats; opened, its own.
     private var badgeStatus: SessionStatus {
         if collapsed, let r = row, r.subtree != .read { return SessionStore.dotStatus(r.subtree) }
-        return attention == .needsYou ? .waiting : session.status
+        return attention == .needsYou ? .waiting : attention == .background ? .background : session.status
     }
 
     /// How long ago: waiting — since the request (the longer the more it matters); done / error / read —

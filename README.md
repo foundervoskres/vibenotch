@@ -74,7 +74,7 @@ it does and how long it has run — keeps the chat *in the background*, and says
 *done* only when it's over and the agent doesn't pick up again. A command that
 hangs or was left running can be stopped from its row (point at it, Stop): the
 command and what it started end, and the agent sees it end. A chat that set
-itself a timer shows when it wakes.
+itself a timer is done as usual; once read, it stays and shows when it wakes.
 
 ### Allow without switching windows
 
@@ -142,7 +142,7 @@ socket — see [Other agents](#other-agents).
 | Dot | Means |
 |---|---|
 | White, breathing | **Working** |
-| White ring, breathing slowly | **In the background** — the turn is over, work it started still runs (Claude) |
+| White ring, breathing slowly | **In the background** — the turn is over, work it started still runs, or you read it and it wakes by its own timer (Claude) |
 | Amber, pulsing | **Waiting for you** — a permission request, a question asked mid-turn, or a scheduled run that stopped on something only you can do, until you open it (Claude) |
 | Teal | **Done**, not read yet |
 | Red | **Failed**, not read yet |
