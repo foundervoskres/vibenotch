@@ -468,15 +468,15 @@ struct SessionRow: View {
     }
 
     /// How long ago: waiting — since the request (the longer the more it matters); done / error / read —
-    /// since the answer or error. Rows that spin show none (the spinner says it).
+    /// since the answer or error, also when a timer will wake the chat. Rows that spin do not come here.
     @ViewBuilder private func ageLabel(_ a: SessionStore.Attention) -> some View {
         let s = session
         switch a {
-        case .waiting, .needsYou, .done, .error, .read:
+        case .waiting, .needsYou, .done, .error, .read, .background:
             Text(a == .waiting ? Fmt.age(since: s.statusSince, now: now, ago: false)
                                : Fmt.age(since: s.turnEndedAt ?? s.statusSince, now: now, ago: true))
                 .font(.system(size: 11)).monospacedDigit().foregroundStyle(Theme.secondary)
-        case .working, .background:
+        case .working:
             EmptyView()
         }
     }
