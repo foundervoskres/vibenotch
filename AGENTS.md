@@ -28,12 +28,13 @@ process. When in doubt, choose the option with fewer parts.
 - Name and words: **VibeNotch**, one word; `vibenotch` where lowercase (cask,
   repository, `vibenotch-hook`). Short, plain, sure of itself: verbs and
   concrete nouns (dot, notch, chat, Allow); no "seamless", "powerful", no
-  exclamation marks. One-liner: *The control panel for your coding agents.
-  Right in the notch.* Say what it shows and lets you do (see every chat,
-  allow, jump, stop a port); never that it runs, manages or orchestrates
-  agents. Speak of *your agents' chats*, not of one provider; where support
-  is stated, name it: Claude, Codex and DeepSeek today, more agents are coming. Never
-  that it already works with any agent.
+  exclamation marks. One-liner: *Which agent needs you? Look up.* Under it:
+  *A mini dashboard in your Mac's notch: every Claude, Codex and DeepSeek chat,
+  sorted by who's waiting for you, with the schedule right under it.* Say what it
+  shows and lets you do (see every chat, allow, jump, stop a port); never that it
+  runs, manages or orchestrates agents. Speak of *your agents' chats*, not of one
+  provider; where support is stated, name it: Claude, Codex and DeepSeek today,
+  more agents are coming. Never that it already works with any agent.
 - Icon and mascot: the black notch hanging from the top edge of a light tile
   (graphite in dark mode), its two eyes the status dots. It has no name of its
   own: it is VibeNotch's face. In the app it appears only where nothing is

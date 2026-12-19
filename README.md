@@ -8,9 +8,9 @@
 <h1 align="center">VibeNotch</h1>
 
 <p align="center">
-  <b>The control panel for your coding agents. Right in the notch.</b><br>
-  All your agents' chats in front of you — who's working, who's done,
-  who needs you — and one click to act.<br>
+  <b>Which agent needs you? Look up.</b><br>
+  A mini dashboard in your Mac's notch: every Claude, Codex and DeepSeek chat,<br>
+  sorted by who's waiting for you, with the schedule right under it.<br>
   <b>Zero setup. Zero permissions. Zero tracking.</b>
 </p>
 
@@ -44,11 +44,22 @@ Codex and DeepSeek today; more agents are coming.
 
 One dot per chat in the notch — as many as fit, the most urgent first — or in
 the menu bar on a display without one. Nothing going on — the notch looks like
-the hardware one. Hover to open the panel. Side sessions and subagent threads
+the hardware one. Hover to open the panel: whoever waits for you is on top, then
+what's done or failed, then what still works. Side sessions and subagent threads
 fold under the chat that started them; a working chat with a task list shows the
 step in progress and a thin bar of all steps, and opens to the whole plan. On
 macOS 26 the panel grows out of the notch as Liquid Glass; Settings → Look
 switches to the classic all-black notch.
+
+### The schedule and its history
+
+<p align="center"><img src="docs/images/schedule.png" width="680" alt="The Scheduled line open: each task with how its last run ended, one opened to its latest runs"></p>
+
+When the next one runs, what runs now, a red dot if a last run failed and an
+amber one if it waits for you, until you open that run. Click it for the list,
+the same rows as your chats: a task opens its page in Claude's Scheduled, its
+chevron shows its last five runs — each with what came of it, in Claude's own
+words — and a run opens on a click.
 
 ### Its plan, step by step
 
@@ -90,16 +101,6 @@ decides; ignore it and Claude's own dialog takes over. *(Claude)*
 When Claude stops mid-turn to ask you something, the chat waits in amber and
 shows the question — click to answer in Claude. An answer that ends by asking
 something is simply done.
-
-### Scheduled tasks in one line
-
-<p align="center"><img src="docs/images/schedule.png" width="680" alt="The Scheduled line open: each task with how its last run ended, one opened to its latest runs"></p>
-
-When the next one runs, what runs now, a red dot if a last run failed and an
-amber one if it waits for you, until you open that run. Click it for the list,
-the same rows as your chats: a task opens its page in Claude's Scheduled, its
-chevron shows its last five runs — each with what came of it, in Claude's own
-words — and a run opens on a click.
 
 ### Your Mac in the same panel
 

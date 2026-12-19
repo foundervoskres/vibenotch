@@ -8,7 +8,7 @@ cask "vibenotch" do
 
   url "https://github.com/foundervoskres/vibenotch/releases/download/v#{version}/VibeNotch-#{version}.zip"
   name "VibeNotch"
-  desc "Control panel in the notch for Claude, Codex and DeepSeek agents"
+  desc "Mini dashboard in the notch for Claude, Codex and DeepSeek chats"
   homepage "https://github.com/foundervoskres/vibenotch"
 
   depends_on macos: :sonoma
