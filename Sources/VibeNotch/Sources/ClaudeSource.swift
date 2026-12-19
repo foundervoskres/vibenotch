@@ -387,11 +387,14 @@ final class ClaudeSource {
                 if name == "TaskStop", let id = input?["task_id"] as? String { out.append(Self.taskEnd(id, session: session, at: ts)) }
             }
             // A subagent finishing (sidechain) is not the end of the parent's turn.
+            // Nor are the agent's last thoughts: a line of their own, marked as the end too, before the answer's.
             if (msg["stop_reason"] as? String) == "end_turn", (j["isSidechain"] as? Bool) != true {
-                var e = AgentEvent(agent: agent, session: session, kind: .turnEnd, ts: ts, cwd: cwd)
                 let text = ((msg["content"] as? [[String: Any]]) ?? []).compactMap { ($0["type"] as? String) == "text" ? $0["text"] as? String : nil }.joined(separator: "\n")
-                if !text.isEmpty { e.message = String(text.prefix(2000)) }
-                out.append(e)
+                if !text.isEmpty {
+                    var e = AgentEvent(agent: agent, session: session, kind: .turnEnd, ts: ts, cwd: cwd)
+                    e.message = String(text.prefix(2000))
+                    out.append(e)
+                }
             }
         }
         return out

@@ -38,6 +38,23 @@ import VibeNotchKit
         #expect(islands.first?.text == "Updated the docs.")
     }
 
+    /// Claude writes its last thoughts as a line of their own, marked as the end of the turn too: "done" comes
+    /// with the answer, not before it.
+    @Test func doneWaitsForTheAnswer() {
+        let store = SessionStore()
+        store.runningAgents = ["claude-code"]
+        var islands: [Island] = []
+        store.onIsland = { islands.append($0) }
+        store.apply(AgentEvent(agent: "claude-code", session: "s1", kind: .turnStart, ts: Date().addingTimeInterval(-10), cwd: "/p"))
+        let src = ClaudeSource(deliver: { _, _ in }, deliverRegistry: { _, _ in })
+        let at = Date().ISO8601Format()
+        for block in [#"{"type":"thinking","thinking":"","signature":"x"}"#, #"{"type":"text","text":"Fixed."}"#] {
+            let line = #"{"parentUuid":"a","type":"assistant","timestamp":"\#(at)","message":{"stop_reason":"end_turn","content":[\#(block)]}}"#
+            store.apply(src.parse(Data(line.utf8), session: "s1"))
+        }
+        #expect(islands.map(\.text) == ["Fixed."])
+    }
+
     @Test func lastTurnsAnswerDoesNotStay() {
         let (store, _) = turn(recap: nil, answer: "Old answer.")
         store.apply(AgentEvent(agent: "claude-code", session: "s1", kind: .turnStart, ts: Date(), cwd: "/p"))
