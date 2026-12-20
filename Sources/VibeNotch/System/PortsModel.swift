@@ -62,37 +62,36 @@ final class PortsModel {
     }
 
     func confirmStop(_ p: ListeningPort) {
-        let alert = NSAlert()
-        alert.messageText = L.t("stop.confirm.title")
-        alert.informativeText = String(format: L.t("stop.confirm.body"), p.process, p.pid, p.port)
-        alert.alertStyle = .warning
-        alert.addButton(withTitle: L.t("stop"))
-        alert.addButton(withTitle: L.t("cancel"))
-        Self.overPanel(alert)
-        NSApp.activate(ignoringOtherApps: true)
-        if alert.runModal() == .alertFirstButtonReturn {
-            _ = PortScanner.terminate(p.pid)
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) { self.refresh() }
-        }
-    }
-
-    /// The question is asked from the open panel, which floats over ordinary windows: above it, whole.
-    private static func overPanel(_ alert: NSAlert) {
-        alert.window.level = NSWindow.Level(rawValue: NSWindow.Level.mainMenu.rawValue + 4)
+        guard Self.ask(L.t("stop.confirm.title"), String(format: L.t("stop.confirm.body"), p.process, p.pid, p.port)) else { return }
+        _ = PortScanner.terminate(p.pid)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) { self.refresh() }
     }
 
     /// A chat's background command, stopped from its row after the same kind of question as a port:
     /// the command and everything it started (npm's node, a watcher's children), deepest first.
     static func confirmStop(command: String, pid: Int32) {
+        guard ask(L.t("task.stop.title"), String(format: L.t("task.stop.body"), command, pid)) else { return }
+        for p in ProcessTree.tree(pid).reversed() { _ = PortScanner.terminate(p) }
+    }
+
+    /// Stop or Cancel, asked from the open panel, which floats over ordinary windows and does not close
+    /// while the question is open: so the question has to be above it.
+    private static func ask(_ title: String, _ body: String) -> Bool {
         let alert = NSAlert()
-        alert.messageText = L.t("task.stop.title")
-        alert.informativeText = String(format: L.t("task.stop.body"), command, pid)
+        alert.messageText = title
+        alert.informativeText = body
         alert.alertStyle = .warning
         alert.addButton(withTitle: L.t("stop"))
         alert.addButton(withTitle: L.t("cancel"))
-        Self.overPanel(alert)
+        let window = alert.window
+        let above = NSWindow.Level(rawValue: NSWindow.Level.mainMenu.rawValue + 4)
+        // `runModal` puts the window back on the ordinary alerts' level, under the panel: raised again
+        // once it has, just before the window shows.
+        let raised = NotificationCenter.default.addObserver(forName: NSWindow.didUpdateNotification, object: window, queue: nil) { _ in
+            MainActor.assumeIsolated { if window.level != above { window.level = above } }
+        }
+        defer { NotificationCenter.default.removeObserver(raised) }
         NSApp.activate(ignoringOtherApps: true)
-        guard alert.runModal() == .alertFirstButtonReturn else { return }
-        for p in ProcessTree.tree(pid).reversed() { _ = PortScanner.terminate(p) }
+        return alert.runModal() == .alertFirstButtonReturn
     }
 }
