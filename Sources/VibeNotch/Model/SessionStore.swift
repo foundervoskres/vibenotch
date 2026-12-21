@@ -58,6 +58,8 @@ final class SessionStore {
 
     /// The latest state each agent's app reported, by session key (applied when the session appears too).
     @ObservationIgnored var appStates: [String: AppChatState] = [:]
+    /// Sessions a chat in the agent's app has moved on from (`priorSessionIds`), by key: never shown.
+    var replaced: Set<String> = []
     /// Grows when what Claude says of a scheduled run changes (how it ended, when it was opened): `appStates` is
     /// not observed, and the Scheduled rows must follow it at once.
     var runsChanged = 0
@@ -128,8 +130,9 @@ final class SessionStore {
     // MARK: What is shown
 
     func isShown(_ agent: String) -> Bool { !AgentInfo.hasApp(agent) || runningAgents.contains(agent) }
-    /// A chat is shown while its agent's app runs; a terminal session also without it.
-    func isShown(_ s: AgentSession) -> Bool { s.inTerminal || isShown(s.agent) }
+    /// A chat is shown while its agent's app runs; a terminal session also without it. A session the app's
+    /// chat has moved on from never: the chat is its new session.
+    func isShown(_ s: AgentSession) -> Bool { (s.inTerminal || isShown(s.agent)) && !replaced.contains(s.key) }
 
     /// Pinned (starred) in the agent's own app: sorted first, with a pin.
     func isPinned(_ s: AgentSession) -> Bool {

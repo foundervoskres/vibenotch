@@ -39,6 +39,20 @@ import VibeNotchKit
         #expect(store.shown.contains { $0 === s })
     }
 
+    /// A message cancelled and sent again: Claude moves the chat to a new session and lists the old one as
+    /// prior. The old one, finished with its first title and no plan, is not a second chat, nor under Earlier.
+    @Test func aChatMovedToANewSessionIsShownOnce() {
+        let store = store()
+        store.apply([AgentEvent(agent: agent, session: "old", kind: .turnStart, ts: Date().addingTimeInterval(-60)),
+                     AgentEvent(agent: agent, session: "old", kind: .turnEnd, ts: Date().addingTimeInterval(-50))], replay: true)
+        #expect(store.shown.contains { $0.sessionId == "old" })
+        var j = try! JSONSerialization.jsonObject(with: file("new", turnEdge: -10)) as! [String: Any]
+        j["priorCliSessionIds"] = ["old"]
+        store.applyAppStates([state(try! JSONSerialization.data(withJSONObject: j))])
+        #expect(store.shown.map(\.sessionId) == ["new"])
+        #expect(!store.earlier.contains { $0.session.sessionId == "old" })
+    }
+
     @Test func transcriptOfAChatTheAppListsIsRead() {
         let store = store()
         store.applyAppStates([state(file("s2"))])

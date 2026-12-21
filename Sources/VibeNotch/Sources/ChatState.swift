@@ -20,6 +20,9 @@ struct AppChatState: Equatable {
     /// (or that finished while VibeNotch was not running).
     var hostId: String?
     var parentHostId: String?
+    /// Claude only: the chat's earlier sessions. Cancelling a message and sending it again (and the like)
+    /// moves the chat to a new session; the old one is not a chat of its own.
+    var priorSessionIds: [String] = []
     var cwd: String?
     var turnEndedAt: Date?
     /// Last activity the app recorded (Claude: the last turn's edge; Codex: the last prompt). A floor for
@@ -187,6 +190,7 @@ final class ClaudeChatStateSource {
                             focusedAt: date("lastFocusedAt"),
                             hostId: j["sessionId"] as? String,
                             parentHostId: (j["spawnedFrom"] as? [String: Any])?["sessionId"] as? String,
+                            priorSessionIds: j["priorCliSessionIds"] as? [String] ?? [],
                             cwd: j["cwd"] as? String,
                             turnEndedAt: date("lastTurnEdgeAt"),
                             // Claude moves `lastActivityAt` when a chat is merely opened: only for one without a turn yet.

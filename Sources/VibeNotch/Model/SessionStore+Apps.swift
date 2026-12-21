@@ -12,6 +12,7 @@ extension SessionStore {
             let key = "\(raw.agent):\(raw.sessionId)"
             if raw.scheduledTaskId != nil, appStates[key] != raw { runsChanged += 1 }
             appStates[key] = raw
+            for id in raw.priorSessionIds where !replaced.contains("\(raw.agent):\(id)") { replaced.insert("\(raw.agent):\(id)") }
             // Claude shows a chat unread exactly when it is on its sidebar's list (it lists a chat whose turn
             // ends while it is not on screen, and one marked unread). The chat's record ("answered after it
             // was last opened") is used only when the list cannot be read: it misses an answer read live.
