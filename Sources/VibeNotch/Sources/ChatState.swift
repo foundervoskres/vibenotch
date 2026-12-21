@@ -20,8 +20,8 @@ struct AppChatState: Equatable {
     /// (or that finished while VibeNotch was not running).
     var hostId: String?
     var parentHostId: String?
-    /// Claude only: the chat's earlier sessions. Cancelling a message and sending it again (and the like)
-    /// moves the chat to a new session; the old one is not a chat of its own.
+    /// Claude only: the chat's earlier sessions (`priorCliSessionIds`). Claude moves a chat to a new session,
+    /// e.g. when a message is cancelled and sent again; the old one is not a chat of its own.
     var priorSessionIds: [String] = []
     var cwd: String?
     var turnEndedAt: Date?

@@ -16,12 +16,13 @@ import VibeNotchKit
 
     /// A `local_*.json` as Claude desktop writes it (times in ms).
     func file(_ sid: String, archived: Bool = false, activity: TimeInterval = -60, turnEdge: TimeInterval? = nil,
-              focused: TimeInterval? = nil) -> Data {
+              focused: TimeInterval? = nil, prior: [String] = []) -> Data {
         func ms(_ t: TimeInterval) -> Double { (Date().timeIntervalSince1970 + t) * 1000 }
         var j: [String: Any] = ["cliSessionId": sid, "sessionId": "local_\(sid)", "title": "Branding (fork)",
                                 "cwd": "/p", "isArchived": archived, "createdAt": ms(activity), "lastActivityAt": ms(activity)]
         if let turnEdge { j["lastTurnEdgeAt"] = ms(turnEdge) }
         if let focused { j["lastFocusedAt"] = ms(focused) }
+        if !prior.isEmpty { j["priorCliSessionIds"] = prior }
         return try! JSONSerialization.data(withJSONObject: j)
     }
 
@@ -46,9 +47,7 @@ import VibeNotchKit
         store.apply([AgentEvent(agent: agent, session: "old", kind: .turnStart, ts: Date().addingTimeInterval(-60)),
                      AgentEvent(agent: agent, session: "old", kind: .turnEnd, ts: Date().addingTimeInterval(-50))], replay: true)
         #expect(store.shown.contains { $0.sessionId == "old" })
-        var j = try! JSONSerialization.jsonObject(with: file("new", turnEdge: -10)) as! [String: Any]
-        j["priorCliSessionIds"] = ["old"]
-        store.applyAppStates([state(try! JSONSerialization.data(withJSONObject: j))])
+        store.applyAppStates([state(file("new", turnEdge: -10, prior: ["old"]))])
         #expect(store.shown.map(\.sessionId) == ["new"])
         #expect(!store.earlier.contains { $0.session.sessionId == "old" })
     }
