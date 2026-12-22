@@ -94,6 +94,17 @@ import VibeNotchKit
         let lines = ClaudeSource.taskLines(url.path, before: UInt64(text.utf8.count), ids: ["live"])
         #expect(lines.map { String(decoding: $0, as: UTF8.self) } == [call("live"), result("live")])
 
+        // A subagent has no process: it still writes its own transcript.
+        let dir = url.deletingPathExtension().appendingPathComponent("subagents")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: url.deletingPathExtension()) }
+        for (id, ago) in [("busy", 5.0), ("quiet", 3600)] {
+            let f = dir.appendingPathComponent("agent-\(id).jsonl").path
+            FileManager.default.createFile(atPath: f, contents: Data())
+            try FileManager.default.setAttributes([.modificationDate: Date().addingTimeInterval(-ago)], ofItemAtPath: f)
+        }
+        #expect(ClaudeSource.activeSubagents(url.path) == ["busy"])
+
         let (store, islands) = store()
         store.apply(ev(.turnEnd, 30), replay: true)
         let source = ClaudeSource(deliver: { _, _ in }, deliverRegistry: { _, _ in })

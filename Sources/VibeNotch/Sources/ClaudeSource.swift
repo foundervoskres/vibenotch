@@ -181,12 +181,25 @@ final class ClaudeSource {
             if !events.isEmpty { deliver(events, true) }
         }
         read(path, replay: true, cutoff: cutoff)
-        // Commands that still run, whose start may be out of reach too: their processes say which.
+        // Work that still runs, whose start may be out of reach too: a command's process says so, a subagent's
+        // own transcript (one that just ended is known from the end of the file).
         let session = sessionId(for: path)
-        guard size > History.tailBytes, let pid = lastRegistry.first(where: { $0.sessionId == session })?.pid else { return }
-        let events = Self.taskLines(path, before: size, ids: ProcessTree.taskIds(agent: pid)).flatMap { parse($0, session: session) }
+        guard let pid = lastRegistry.first(where: { $0.sessionId == session })?.pid else { return }
+        let ids = ProcessTree.taskIds(agent: pid) + Self.activeSubagents(path)
+        let events = Self.taskLines(path, before: size, ids: ids).flatMap { parse($0, session: session) }
             .filter { $0.kind == .toolEnd && $0.task != nil }
         if !events.isEmpty { deliver(events, true) }
+    }
+
+    /// Subagents of a chat that wrote in the last ten minutes: `<session>/subagents/agent-<id>.jsonl`.
+    static func activeSubagents(_ path: String) -> [String] {
+        let dir = (path as NSString).deletingPathExtension + "/subagents"
+        return ((try? FileManager.default.contentsOfDirectory(atPath: dir)) ?? []).compactMap { f in
+            guard f.hasPrefix("agent-"), f.hasSuffix(".jsonl"),
+                  let written = (try? FileManager.default.attributesOfItem(atPath: dir + "/" + f))?[.modificationDate] as? Date,
+                  Date().timeIntervalSince(written) < 600 else { return nil }
+            return String(f.dropFirst("agent-".count).dropLast(".jsonl".count))
+        }
     }
 
     private static let planTool = Array(#""name":"mcp__ccd_turn__update_plan""#.utf8)
@@ -211,14 +224,15 @@ final class ClaudeSource {
         return complete ? found.reversed() : []
     }
 
-    /// The lines that started these background commands (the call, then the result naming the task), in order.
+    /// The lines that started this background work (the call, then the result naming the task), in order.
     static func taskLines(_ path: String, before end: UInt64, ids: [String]) -> [Data] {
-        var results = ids.flatMap { id in [backgroundTaskKey, monitorTaskKey].map { (id: id, bytes: $0 + Array("\(id)\"".utf8)) } }
+        var results = ids.flatMap { id in [backgroundTaskKey, monitorTaskKey, agentIdKey].map { (id: id, key: $0, bytes: $0 + Array("\(id)\"".utf8)) } }
         var calls: [[UInt8]] = []
         var found: [Data] = []
         guard !ids.isEmpty else { return [] }
         scanBack(path, from: end) { p in
-            if let r = results.first(where: { JSONLine.contains(p, $0.bytes) }), let call = JSONLine.stringValue(toolUseIdKey, in: p) {
+            if let r = results.first(where: { JSONLine.contains(p, $0.bytes) && ($0.key != agentIdKey || JSONLine.contains(p, asyncLaunched)) }),
+               let call = JSONLine.stringValue(toolUseIdKey, in: p) {
                 results.removeAll { $0.id == r.id }
                 calls.append(Array("\"id\":\"\(call)\"".utf8))
                 found.append(p)
