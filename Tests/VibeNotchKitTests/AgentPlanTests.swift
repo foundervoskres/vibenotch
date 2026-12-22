@@ -78,6 +78,8 @@ import Testing
         #expect(ReplyText.endingQuestion("- [x] Done\n\nКаким цветом сделать кнопку?\n") == "Каким цветом сделать кнопку?")
         #expect(ReplyText.endingQuestion("Is it fine? Yes.\nAll done.") == nil)
         #expect(ReplyText.endingQuestion("**Which one?**") == "Which one?")
+        // A long answer is cut, its question is not.
+        #expect(ReplyText.endingQuestion(ReplyText.kept(String(repeating: "Word. ", count: 500) + "\n\nWhich one?\n")) == "Which one?")
     }
 
     @Test func headingsAreSkipped() {

@@ -62,7 +62,7 @@ public enum HookAdapters {
             // artifact's live updates), which may stay open for hours after the chat is done. A Monitor the
             // agent started itself is known from its tool call and ends with its own notice.
             var e = ev(.turnEnd)
-            e.message = (j["last_assistant_message"] as? String).map { String($0.prefix(2000)) }
+            e.message = (j["last_assistant_message"] as? String).map(ReplyText.kept)
             if let list = j["background_tasks"] as? [[String: Any]] {
                 e.tasks = list.filter { !finished.contains(($0["status"] as? String) ?? "") && awaited.contains(($0["type"] as? String) ?? "shell") }.prefix(50).compactMap { t in
                     guard let id = AgentEvent.string(t["id"] as Any) else { return nil }

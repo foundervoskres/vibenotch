@@ -207,8 +207,9 @@ final class SessionStore {
         case .background: return .background
         case .error: return isUnread(s) ? .error : .read
         // A turn that ended with a question is over like any other: the question only marks its row.
-        // Read, with a timer set or work still running: in the background until it goes on.
-        case .idle: return isUnread(s) ? (s.needsYou != nil ? .needsYou : .done) : s.goesOn ? .background : .read
+        // Read, with a timer set or work to wait for: in the background until it goes on.
+        case .idle: return isUnread(s) ? (s.needsYou != nil ? .needsYou : .done)
+            : s.wakeAt != nil || waitsInBackground(s) ? .background : .read
         }
     }
 
@@ -439,6 +440,9 @@ final class SessionStore {
         // Background work still running: the agent continues by itself, so this is not "done" yet.
         let old = s.status
         setStatus(s, waitsInBackground(s) ? .background : .idle, at: ts, replay: replay)
+        // History read after the app already said "idle" (later than this end): its task had put the chat in the
+        // background, its question takes it out.
+        if replay, s.status == .background, !waitsInBackground(s) { setStatus(s, .idle, at: s.statusSince, replay: true) }
         // A turn whose start VibeNotch did not see (it began before launch, or the chat looked idle
         // or stuck waiting): its real end is still news. Within seconds of an end already announced,
         // it is that same end reported by another source.

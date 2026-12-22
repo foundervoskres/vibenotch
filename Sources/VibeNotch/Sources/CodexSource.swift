@@ -297,7 +297,7 @@ final class CodexSource {
             return [e]
         case "task_complete", "turn_aborted":
             var e = ev(.turnEnd)
-            e.message = (p["last_agent_message"] as? String).map { String($0.prefix(2000)) }
+            e.message = (p["last_agent_message"] as? String).map(ReplyText.kept)
             return [e]
         case "item_completed":
             guard let item = p["item"] as? [String: Any], let itype = item["type"] as? String else { return nil }

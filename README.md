@@ -84,7 +84,8 @@ says finished; the work isn't. VibeNotch lists that work under the chat — what
 it does and how long it has run — keeps the chat *in the background*, and says
 *done* only when it's over and the agent doesn't pick up again. A command that
 hangs or was left running can be stopped from its row (point at it, Stop): the
-command and what it started end, and the agent sees it end. A chat that set
+command and what it started end, and the agent sees it end. An answer that ends by
+asking you something is done at once, whatever still runs. A chat that set
 itself a timer is done at once, whatever still runs; once read, it stays and shows
 when it wakes.
 

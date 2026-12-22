@@ -42,6 +42,40 @@ import VibeNotchKit
         #expect(store.shown.contains { $0 === s })
     }
 
+    /// The answer ends by asking the user something while a command still runs: done, with its question, and
+    /// once read a read chat, not one that works by itself. It stays listed, and the command wakes it as usual.
+    @Test func askingWhileATaskRunsIsDone() {
+        let (store, islands) = store()
+        store.apply(ev(.turnStart, 0))
+        store.apply(ev(.toolEnd, 2, task: "t1"))
+        var end = ev(.turnEnd, 90, tasks: ["t1"])
+        end.message = "The browser does not answer.\n\nRestart it now?"
+        store.apply(end)
+        let s = store.sessions["\(agent):s1"]!
+        #expect(store.attention(s) == .done)
+        #expect(islands().map(\.text) == ["Restart it now?"])
+        s.watchedAt = Date()
+        #expect(store.attention(s) == .read)
+        store.clock = Date().addingTimeInterval(5 * 3600)
+        #expect(store.shown.contains { $0 === s })
+        store.taskEnded(key: s.key, id: "t1")
+        store.apply(ev(.toolStart, 95))
+        #expect(s.status == .working && islands().count == 1)
+    }
+
+    /// The same read back at launch, after the app already said the chat is idle.
+    @Test func askingWhileATaskRunsInHistory() {
+        let (store, _) = store()
+        store.apply(ev(.turnStart, 0), replay: true)
+        let s = store.sessions["\(agent):s1"]!
+        store.setStatus(s, .idle, at: Date(), replay: true)
+        store.apply(ev(.toolEnd, 2, task: "t1"), replay: true)
+        var end = ev(.turnEnd, 30)
+        end.message = "Restart it now?"
+        store.apply(end, replay: true)
+        #expect(store.attention(s) == .read)
+    }
+
     @Test func taskEndsAndAgentDoesNotWakeIsDone() {
         let (store, islands) = store()
         let s = turnWithTask(store)

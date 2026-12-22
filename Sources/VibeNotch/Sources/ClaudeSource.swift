@@ -392,7 +392,7 @@ final class ClaudeSource {
                 let text = ((msg["content"] as? [[String: Any]]) ?? []).compactMap { ($0["type"] as? String) == "text" ? $0["text"] as? String : nil }.joined(separator: "\n")
                 if !text.isEmpty {
                     var e = AgentEvent(agent: agent, session: session, kind: .turnEnd, ts: ts, cwd: cwd)
-                    e.message = String(text.prefix(2000))
+                    e.message = ReplyText.kept(text)
                     out.append(e)
                 }
             }

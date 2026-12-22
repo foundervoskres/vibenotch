@@ -131,6 +131,13 @@ public enum ReplyText {
         return fallback
     }
 
+    /// What is kept of an answer: its beginning and, of a long one, also its last line, where it may ask something.
+    public static func kept(_ text: String) -> String {
+        guard text.count > 2000 else { return text }
+        let last = text.split(separator: "\n").last { !$0.trimmingCharacters(in: .whitespaces).isEmpty } ?? ""
+        return text.prefix(2000) + "\n" + last.suffix(300)
+    }
+
     /// The question a message ends with, if its last line asks one ("Which colour should the button be?"):
     /// the agent is waiting for an answer. Nil otherwise.
     public static func endingQuestion(_ text: String) -> String? {
