@@ -181,6 +181,12 @@ final class ClaudeSource {
             if !events.isEmpty { deliver(events, true) }
         }
         read(path, replay: true, cutoff: cutoff)
+        // Commands that still run, whose start may be out of reach too: their processes say which.
+        let session = sessionId(for: path)
+        guard size > History.tailBytes, let pid = lastRegistry.first(where: { $0.sessionId == session })?.pid else { return }
+        let events = Self.taskLines(path, before: size, ids: ProcessTree.taskIds(agent: pid)).flatMap { parse($0, session: session) }
+            .filter { $0.kind == .toolEnd && $0.task != nil }
+        if !events.isEmpty { deliver(events, true) }
     }
 
     private static let planTool = Array(#""name":"mcp__ccd_turn__update_plan""#.utf8)
@@ -192,12 +198,46 @@ final class ClaudeSource {
     /// Going back from `end` (32 MB at most), the plan's lines since its last full list, in order; nothing
     /// else is parsed. None without a full list in reach.
     static func planLines(_ path: String, before end: UInt64) -> [Data] {
-        guard end > 0, let fh = FileHandle(forReadingAtPath: path) else { return [] }
+        var found: [Data] = []
+        var complete = false
+        scanBack(path, from: end) { p in
+            guard JSONLine.contains(p, assistantTag) else { return true }
+            let full = JSONLine.contains(p, todoTool)
+            guard full || JSONLine.contains(p, planTool) else { return true }
+            found.append(p)
+            complete = full || JSONLine.contains(p, fullList)
+            return !complete
+        }
+        return complete ? found.reversed() : []
+    }
+
+    /// The lines that started these background commands (the call, then the result naming the task), in order.
+    static func taskLines(_ path: String, before end: UInt64, ids: [String]) -> [Data] {
+        var results = ids.flatMap { id in [backgroundTaskKey, monitorTaskKey].map { (id: id, bytes: $0 + Array("\(id)\"".utf8)) } }
+        var calls: [[UInt8]] = []
+        var found: [Data] = []
+        guard !ids.isEmpty else { return [] }
+        scanBack(path, from: end) { p in
+            if let r = results.first(where: { JSONLine.contains(p, $0.bytes) }), let call = JSONLine.stringValue(toolUseIdKey, in: p) {
+                results.removeAll { $0.id == r.id }
+                calls.append(Array("\"id\":\"\(call)\"".utf8))
+                found.append(p)
+            } else if let i = calls.firstIndex(where: { JSONLine.contains(p, $0) }) {
+                calls.remove(at: i)
+                found.append(p)
+            }
+            return !(results.isEmpty && calls.isEmpty)
+        }
+        return found.reversed()
+    }
+
+    /// The transcript's lines from `end` back (32 MB at most), newest first, until `visit` says false.
+    private static func scanBack(_ path: String, from end: UInt64, visit: (Data) -> Bool) {
+        guard end > 0, let fh = FileHandle(forReadingAtPath: path) else { return }
         defer { try? fh.close() }
         let limit = end > 32 << 20 ? end - (32 << 20) : 0
         var pos = end
         var carry = Data()   // the start of a line that began in the chunk read next
-        var found: [Data] = []
         while pos > limit {
             let size = min(UInt64(1 << 20), pos - limit)
             pos -= size
@@ -209,16 +249,10 @@ final class ClaudeSource {
             // The first piece began before this chunk (unless the file starts here); a huge line is skipped.
             if pos > 0 { carry = parts.isEmpty ? Data() : Data(parts.removeFirst()); if carry.count > 8 << 20 { carry = Data() } }
             for p in parts.reversed() {
-                // The agent's own messages only: the app's records (`{"type":"api-request-blob"…`) carry
-                // copies of the whole conversation.
-                guard !JSONLine.hasPrefix(p, metaPrefix), JSONLine.contains(p, assistantTag) else { continue }
-                let full = JSONLine.contains(p, todoTool)
-                guard full || JSONLine.contains(p, planTool) else { continue }
-                found.append(Data(p))
-                if full || JSONLine.contains(p, fullList) { return found.reversed() }
+                // The app's records (`{"type":"api-request-blob"…`) carry copies of the whole conversation.
+                if !JSONLine.hasPrefix(p, metaPrefix), !visit(Data(p)) { return }
             }
         }
-        return []
     }
 
     private func sessionId(for path: String) -> String {

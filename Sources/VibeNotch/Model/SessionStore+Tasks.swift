@@ -15,7 +15,7 @@ extension SessionStore {
         let task = RunningTask(id: t.id, description: t.description, type: t.type, startedAt: ts)
         s.tasks.append(task)
         onTaskStarted?(s.key, task)
-        if replay, s.status == .idle { setStatus(s, .background, at: s.statusSince, replay: true) }
+        if replay, s.status == .idle, waitsInBackground(s) { setStatus(s, .background, at: s.statusSince, replay: true) }
     }
 
     func taskEnded(_ s: AgentSession, id: String, replay: Bool = false) {

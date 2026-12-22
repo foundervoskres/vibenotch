@@ -76,6 +76,33 @@ import VibeNotchKit
         #expect(store.attention(s) == .read)
     }
 
+    /// VibeNotch starts while a command runs that began far back in a big transcript (out of the end it reads):
+    /// found by its id, and the chat, already over, is in the background with it.
+    @Test func runningTaskBeforeTheHistoryWindowIsFound() throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("task-\(UUID().uuidString).jsonl")
+        defer { try? FileManager.default.removeItem(at: url) }
+        func call(_ n: String) -> String {
+            #"{"parentUuid":"1","message":{"content":[{"type":"tool_use","id":"toolu_\#(n)","name":"Bash","input":{"command":"sleep 9","description":"Wait \#(n)","run_in_background":true}}]},"type":"assistant","timestamp":"2026-01-01T10:00:00.000Z"}"#
+        }
+        func result(_ n: String) -> String {
+            #"{"parentUuid":"2","type":"user","message":{"content":[{"tool_use_id":"toolu_\#(n)","type":"tool_result","content":"Running"}]},"timestamp":"2026-01-01T10:00:01.000Z","toolUseResult":{"backgroundTaskId":"\#(n)"}}"#
+        }
+        let blob = #"{"type":"api-request-blob","body":{"backgroundTaskId":"live","tool_use_id":"toolu_no"}}"#
+        let filler = #"{"parentUuid":"x","type":"user","message":{"content":"\#(String(repeating: "a", count: 3000))"}}"#
+        let text = ([call("over"), result("over"), call("live"), result("live"), blob] + Array(repeating: filler, count: 1000)).joined(separator: "\n") + "\n"
+        try text.write(to: url, atomically: true, encoding: .utf8)
+        let lines = ClaudeSource.taskLines(url.path, before: UInt64(text.utf8.count), ids: ["live"])
+        #expect(lines.map { String(decoding: $0, as: UTF8.self) } == [call("live"), result("live")])
+
+        let (store, islands) = store()
+        store.apply(ev(.turnEnd, 30), replay: true)
+        let source = ClaudeSource(deliver: { _, _ in }, deliverRegistry: { _, _ in })
+        store.apply(lines.flatMap { source.parse($0, session: "s1") }.filter { $0.task != nil }, replay: true)
+        let s = store.sessions["\(agent):s1"]!
+        #expect(s.tasks.map(\.description) == ["Wait live"])
+        #expect(store.attention(s) == .background && islands().isEmpty)
+    }
+
     @Test func taskEndsAndAgentDoesNotWakeIsDone() {
         let (store, islands) = store()
         let s = turnWithTask(store)

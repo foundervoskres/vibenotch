@@ -90,6 +90,12 @@ enum ProcessTree {
         return children(of: agent).first { stdoutPath($0)?.hasSuffix(suffix) == true }
     }
 
+    /// The background commands an agent's process runs now, by task id.
+    static func taskIds(agent: pid_t) -> [String] {
+        children(of: agent).compactMap(stdoutPath).filter { $0.contains("/tasks/") && $0.hasSuffix(".output") }
+            .map { URL(fileURLWithPath: $0).deletingPathExtension().lastPathComponent }
+    }
+
     /// TCP ports the process listens on.
     static func listeningPorts(_ pid: pid_t) -> [Int] {
         let fdSize = MemoryLayout<proc_fdinfo>.size
