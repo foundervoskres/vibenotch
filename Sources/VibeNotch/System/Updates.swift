@@ -36,9 +36,14 @@ final class Updates {
         request.httpMethod = "HEAD"
         request.setValue("VibeNotch", forHTTPHeaderField: "User-Agent")
         Self.session.dataTask(with: request) { _, response, _ in
-            // ".../releases/tag/v0.1.2" after the redirect.
+            // ".../releases/tag/v0.1.2" after the redirect. No answer (Wi-Fi not up yet): what is known stays,
+            // and the next opening of the panel asks again.
             let tag = response?.url?.lastPathComponent
-            DispatchQueue.main.async { MainActor.assumeIsolated { self.available = Self.newer(tag, than: Self.current) } }
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated {
+                    if let tag { self.available = Self.newer(tag, than: Self.current) } else { self.checkedAt = nil }
+                }
+            }
         }.resume()
     }
 
