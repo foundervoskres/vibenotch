@@ -35,14 +35,6 @@ final class ClaudeSource {
             watcher = FSEventWatcher(paths: [sessionsDir, projectsDir], latency: 0.25, queue: queue) { [weak self] batch in
                 self?.handle(batch)
             }
-            if watcher == nil {
-                // ~/.claude does not exist yet: watch the home folder for it to appear.
-                watcher = FSEventWatcher(paths: [home.deletingLastPathComponent().path], latency: 2, queue: queue) { [weak self] batch in
-                    guard let self, batch.contains(where: { $0.path.hasPrefix(self.home.path) }) else { return }
-                    self.watcher = nil
-                    self.start()
-                }
-            }
         }
     }
 

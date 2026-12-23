@@ -3,6 +3,26 @@ import Testing
 import VibeNotchKit
 @testable import VibeNotch
 
+/// What wakes VibeNotch: files and processes.
+@MainActor
+@Suite struct WatchingTests {
+    /// Claude or Codex installed while VibeNotch runs: its folder is watched from the moment it appears.
+    @Test func aFolderThatAppearsLaterIsWatched() async throws {
+        let root = URL(fileURLWithPath: String(cString: realpath(FileManager.default.temporaryDirectory.path, nil)))
+            .appendingPathComponent("vn-watch-\(UUID().uuidString)")
+        let dir = root.appendingPathComponent("agent/sessions")
+        defer { try? FileManager.default.removeItem(at: root) }
+        var seen = false
+        let watcher = FSEventWatcher(paths: [dir.path], latency: 0.05, queue: .main) { batch in
+            if batch.contains(where: { $0.path == dir.path + "/a.json" }) { seen = true }
+        }
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        try Data("{}".utf8).write(to: dir.appendingPathComponent("a.json"))
+        for _ in 0..<100 where !seen { try await Task.sleep(for: .milliseconds(50)) }
+        #expect(seen && watcher != nil)
+    }
+}
+
 /// Nothing VibeNotch remembers grows over time.
 @MainActor
 @Suite struct HousekeepingTests {

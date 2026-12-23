@@ -2,6 +2,7 @@ import CoreServices
 import Foundation
 
 /// Thin wrapper over FSEvents with per-file events. The process sleeps until the kernel reports a change.
+/// A folder that does not exist yet is fine: it is reported from the moment it appears.
 final class FSEventWatcher {
     typealias Handler = ([(path: String, flags: FSEventStreamEventFlags)]) -> Void
 
@@ -12,8 +13,6 @@ final class FSEventWatcher {
     init?(paths: [String], latency: TimeInterval, queue: DispatchQueue, handler: @escaping Handler) {
         self.handler = handler
         self.queue = queue
-        let existing = paths.filter { FileManager.default.fileExists(atPath: $0) }
-        guard !existing.isEmpty else { return nil }
 
         var ctx = FSEventStreamContext(version: 0, info: Unmanaged.passUnretained(self).toOpaque(), retain: nil, release: nil, copyDescription: nil)
         let callback: FSEventStreamCallback = { _, info, count, pathsPtr, flagsPtr, _ in
@@ -28,7 +27,7 @@ final class FSEventWatcher {
             me.handler(batch.map { (path: $0.0, flags: $0.1) })
         }
         let flags = FSEventStreamCreateFlags(kFSEventStreamCreateFlagFileEvents | kFSEventStreamCreateFlagUseCFTypes | kFSEventStreamCreateFlagNoDefer)
-        guard let s = FSEventStreamCreate(nil, callback, &ctx, existing as CFArray,
+        guard let s = FSEventStreamCreate(nil, callback, &ctx, paths as CFArray,
                                           FSEventStreamEventId(kFSEventStreamEventIdSinceNow), latency, flags) else { return nil }
         stream = s
         FSEventStreamSetDispatchQueue(s, queue)

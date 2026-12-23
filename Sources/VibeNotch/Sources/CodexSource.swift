@@ -41,15 +41,6 @@ final class CodexSource {
             watcher = FSEventWatcher(paths: [root, locksDir], latency: 0.25, queue: queue) { [weak self] batch in
                 self?.handle(batch)
             }
-            if watcher == nil {
-                let home = VibeNotchPaths.codexHome
-                let parent = FileManager.default.fileExists(atPath: home.path) ? home.path : home.deletingLastPathComponent().path
-                watcher = FSEventWatcher(paths: [parent], latency: 2, queue: queue) { [weak self] batch in
-                    guard let self, batch.contains(where: { $0.path.hasPrefix(self.root) }) else { return }
-                    self.watcher = nil
-                    self.start()
-                }
-            }
         }
     }
 

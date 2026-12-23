@@ -17,19 +17,17 @@ public enum VibeNotchPaths {
     public static var backups: URL { support.appendingPathComponent("backups", isDirectory: true) }
     public static var bin: URL { support.appendingPathComponent("bin", isDirectory: true) }
 
-    public static var claudeHome: URL {
-        if let r = qaRoot { return r.appendingPathComponent("claude", isDirectory: true) }
-        if let v = ProcessInfo.processInfo.environment["CLAUDE_CONFIG_DIR"], !v.isEmpty { return URL(fileURLWithPath: v) }
-        return home.appendingPathComponent(".claude", isDirectory: true)
-    }
-    public static var codexHome: URL {
-        if let r = qaRoot { return r.appendingPathComponent("codex", isDirectory: true) }
-        if let v = ProcessInfo.processInfo.environment["CODEX_HOME"], !v.isEmpty { return URL(fileURLWithPath: v) }
-        return home.appendingPathComponent(".codex", isDirectory: true)
-    }
-    public static var deepseekHome: URL {
-        if let r = qaRoot { return r.appendingPathComponent("deepseek", isDirectory: true) }
-        return home.appendingPathComponent(".dsh", isDirectory: true)
+    public static var claudeHome: URL { agentHome("claude", ".claude", variable: "CLAUDE_CONFIG_DIR") }
+    public static var codexHome: URL { agentHome("codex", ".codex", variable: "CODEX_HOME") }
+    public static var deepseekHome: URL { agentHome("deepseek", ".dsh") }
+
+    /// The real folder behind a link (dotfiles kept in git): file events name real paths.
+    private static func agentHome(_ name: String, _ folder: String, variable: String? = nil) -> URL {
+        let set = variable.flatMap { ProcessInfo.processInfo.environment[$0] }.flatMap { $0.isEmpty ? nil : URL(fileURLWithPath: $0) }
+        let url = qaRoot?.appendingPathComponent(name, isDirectory: true) ?? set ?? home.appendingPathComponent(folder, isDirectory: true)
+        guard let real = realpath(url.path, nil) else { return url }
+        defer { free(real) }
+        return URL(fileURLWithPath: String(cString: real), isDirectory: true)
     }
 
     public static func ensureSupportDirectory() {
