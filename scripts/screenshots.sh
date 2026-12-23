@@ -8,6 +8,7 @@ cd "$(dirname "$0")/.."
 APP=build.noindex/VibeNotch.app/Contents/MacOS/VibeNotch
 OUT=docs/images
 TMP=$(mktemp -d)
+trap 'rm -rf "$TMP"' EXIT   # it holds a shot of the whole screen
 mkdir -p "$OUT"
 
 pkill -f "VibeNotch.app/Contents/MacOS/VibeNotch" 2>/dev/null || true
@@ -50,4 +51,3 @@ shoot question 300 --demo question -panelPinned NO
 shoot expanded 1000 --demo hero expanded -expandedParents '("claude-code:r4")'   # docs/brand/social-preview.svg
 shoot schedule 1400 --demo hero schedule
 shoot mac 1500 --demo hero mac
-rm -rf "$TMP"

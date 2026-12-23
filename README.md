@@ -207,8 +207,8 @@ is already gone, leftover hook entries do nothing.
   view preferences of its own, such as the chats you hid.
 - Tool arguments are cut to a short label and kept in memory only.
 - Before touching an agent's config, VibeNotch backs it up, adds its entries
-  next to yours and removes only its own. The rest of the file keeps its order
-  and formatting, so a config kept in git shows only VibeNotch's lines.
+  next to yours and removes only its own. The rest keeps its order; a file
+  formatted by hand is laid out the way Claude writes it.
 
 ## How it works
 

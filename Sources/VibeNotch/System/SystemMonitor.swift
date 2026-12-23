@@ -25,7 +25,6 @@ final class SystemMonitor {
     @ObservationIgnored private var lastTicks: (busy: UInt64, total: UInt64)?
     @ObservationIgnored private var thermalObserver: NSObjectProtocol?
 
-    var isRunning: Bool { timer != nil }
     var memoryFraction: Double { memoryTotal > 0 ? min(1, memoryUsed / memoryTotal) : 0 }
 
     init() {
