@@ -509,18 +509,15 @@ struct SessionRow: View {
         case .error:
             Text(s.message ?? L.t("error")).font(.system(size: 11.5)).foregroundStyle(Theme.secondary).lineLimit(1)
         case .needsYou:
-            Text(s.needsYou ?? "").font(.system(size: 11.5)).foregroundStyle(Theme.text.opacity(0.85)).lineLimit(1)
+            Text(s.asksFor ?? "").font(.system(size: 11.5)).foregroundStyle(Theme.text.opacity(0.85)).lineLimit(1)
         case .done, .read:
-            if s.status == .idle, let needs = s.needsYou, !needs.isEmpty {
-                // Opened: no longer amber, but still what it stopped on.
-                Text(needs).font(.system(size: 11.5)).foregroundStyle(Theme.secondary).lineLimit(1)
-            } else if s.status == .idle, let q = s.question {
-                // The answer ends by asking something: the question, marked, in place of the answer's first line.
+            if s.status == .idle, let q = s.asksFor {
+                // It asks for something: that, marked, in place of the answer's first line.
                 HStack(spacing: 4) {
                     // Neutral: the chat is done; amber is only for a chat that waits for the user.
                     Image(systemName: "questionmark.circle").font(.system(size: 10.5, weight: .medium))
                         .foregroundStyle(Theme.secondary)
-                    Text(q.text).font(.system(size: 11.5)).foregroundStyle(Theme.secondary).lineLimit(1)
+                    Text(q).font(.system(size: 11.5)).foregroundStyle(Theme.secondary).lineLimit(1)
                 }
             } else if let r = s.lastReply ?? s.recap {
                 Text(r).font(.system(size: 11.5)).foregroundStyle(Theme.secondary).lineLimit(1)

@@ -257,6 +257,7 @@ final class ClaudeSource {
     private static let metaPrefix = Array(#"{"type":""#.utf8)
     private static let assistantTag = Array(#""type":"assistant""#.utf8)
     private static let userTag = Array(#""type":"user""#.utf8)
+    private static let queuedPromptTag = Array(#""attachment":{"type":"queued_command""#.utf8)
     private static let toolUseIdKey = Array(#""tool_use_id":""#.utf8)
     private static let timestampKey = Array(#""timestamp":""#.utf8)
     private static let enqueuePrefix = Array(#"{"type":"queue-operation","operation":"enqueue""#.utf8)
@@ -277,20 +278,28 @@ final class ClaudeSource {
     /// writes it when an old chat is merely opened, and takes it from the queue at once: no turn starts.
     private var cutOffNotices: Set<String> = []
 
-    /// A prompt the user typed in the main chat (not a tool result, a note the app added, a command's
-    /// output or a subagent's prompt): the start of a turn.
+    /// A prompt the user typed in the main chat, also one typed while a turn runs (not a tool result, a note
+    /// the app added, a command's output or a subagent's prompt): the start of a turn.
     static func typedPrompt(_ line: Data, session: String) -> [AgentEvent] {
-        guard let j = JSONLine.object(line), (j["isMeta"] as? Bool) != true, (j["isSidechain"] as? Bool) != true,
-              let msg = j["message"] as? [String: Any] else { return [] }
-        let text = (msg["content"] as? String)
-            ?? ((msg["content"] as? [[String: Any]]) ?? []).first { ($0["type"] as? String) == "text" }?["text"] as? String
-        // The app's own notes are tags too, but pasted text is the user's.
-        guard let start = text?.trimmingCharacters(in: .whitespacesAndNewlines),
-              !start.hasPrefix("<") || start.hasPrefix("<pasted_content") else { return [] }
+        guard let j = JSONLine.object(line), (j["isMeta"] as? Bool) != true, (j["isSidechain"] as? Bool) != true else { return [] }
+        let queued = j["attachment"] as? [String: Any]
+        guard let content = queued?["prompt"] ?? (j["message"] as? [String: Any])?["content"] else { return [] }
+        let text = (content as? String)
+            ?? ((content as? [[String: Any]]) ?? []).first { ($0["type"] as? String) == "text" }?["text"] as? String ?? ""
+        let start = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        // Claude says whose words they are. An older line does not: the app's own notes are tags, but pasted
+        // text is the user's.
+        if let from = ((queued ?? j)["origin"] as? [String: Any])?["kind"] as? String {
+            guard from == "human" else { return [] }
+        } else {
+            guard queued == nil, !start.isEmpty, !start.hasPrefix("<") || start.hasPrefix("<pasted_content") else { return [] }
+        }
         // The user stopped the agent: the app notes it as a prompt, and no hook ends the turn.
         let stopped = start.hasPrefix("[Request interrupted by user")
-        return [AgentEvent(agent: AgentInfo.claude, session: session, kind: stopped ? .turnEnd : .turnStart,
-                           ts: JSONLine.date(j["timestamp"]) ?? Date(), cwd: j["cwd"] as? String)]
+        var e = AgentEvent(agent: AgentInfo.claude, session: session, kind: stopped ? .turnEnd : .turnStart,
+                           ts: JSONLine.date(j["timestamp"]) ?? Date(), cwd: j["cwd"] as? String)
+        e.typed = !stopped
+        return [e]
     }
 
     private static func taskEnd(_ id: String, session: String, at ts: Date) -> AgentEvent {
@@ -328,6 +337,9 @@ final class ClaudeSource {
             return [e]
         }
         if JSONLine.hasPrefix(line, Self.metaPrefix) { return [] }
+        if JSONLine.contains(line, Self.queuedPromptTag) {
+            return cutoff.map { JSONLine.isOlder(line, than: $0) } == true ? [] : Self.typedPrompt(line, session: session)
+        }
         let isAssistant = JSONLine.contains(line, Self.assistantTag)
         let isUser = !isAssistant && JSONLine.contains(line, Self.userTag)
         guard isAssistant || isUser else { return [] }
@@ -336,9 +348,9 @@ final class ClaudeSource {
             // Tool results are most of a transcript's bytes, and all they mean here is "tool finished":
             // no JSON parsing for them.
             guard let callId = JSONLine.stringValue(Self.toolUseIdKey, in: line) else {
-                // History only (live, the prompt hook says it at once): a prompt the user typed starts a
-                // turn, so what an earlier turn asked or planned does not outlive it.
-                return cutoff != nil ? Self.typedPrompt(line, session: session) : []
+                // A prompt the user typed answers what the chat asked; in history it starts the turn too (live,
+                // the prompt hook does, at once). A stop is history only: live, the registry says it.
+                return Self.typedPrompt(line, session: session).filter { $0.typed || cutoff != nil }
             }
             let ts = JSONLine.date(JSONLine.stringValue(Self.timestampKey, in: line)) ?? Date()
             var e = AgentEvent(agent: AgentInfo.claude, session: session, kind: .toolEnd, ts: ts)

@@ -207,9 +207,10 @@ final class SessionStore {
         case .background: return .background
         case .error: return isUnread(s) ? .error : .read
         // A turn that ended with a question is over like any other: the question only marks its row.
-        // Read, with a timer set or work to wait for: in the background until it goes on.
-        case .idle: return isUnread(s) ? (s.needsYou != nil ? .needsYou : .done)
-            : s.wakeAt != nil || waitsInBackground(s) ? .background : .read
+        // Read, with a timer set or work to wait for: in the background until it goes on, unless it asks
+        // something: then the user is the one it waits for.
+        case .idle: return isUnread(s) ? (s.needsYou != nil && s.scheduledTask != nil ? .needsYou : .done)
+            : s.asksFor == nil && (s.wakeAt != nil || waitsInBackground(s)) ? .background : .read
         }
     }
 
@@ -351,7 +352,7 @@ final class SessionStore {
 
         switch e.kind {
         case .sessionStart, .heartbeat, .sessionEnd: break
-        case .turnStart: turnStarted(s, e, at: ts, replay: replay)
+        case .turnStart: turnStarted(s, e, at: ts, replay: replay, real: real)
         case .toolStart: toolStarted(s, e, at: ts, replay: replay)
         case .toolEnd: toolEnded(s, e, at: ts, replay: replay)
         case .permissionRequest, .inputRequest: asked(s, e, at: ts, replay: replay)
@@ -362,20 +363,31 @@ final class SessionStore {
         }
     }
 
-    private func turnStarted(_ s: AgentSession, _ e: AgentEvent, at ts: Date, replay: Bool) {
+    private func turnStarted(_ s: AgentSession, _ e: AgentEvent, at ts: Date, replay: Bool, real: Bool) {
+        // Whose turn it is, Claude says only in its transcript; the other agents begin none by themselves.
+        if real, !e.queued, e.typed || e.agent != AgentInfo.claude { userWrote(s, at: ts) }
+        if e.typed, !replay { return }   // the prompt hook has started the turn
         // Queued input taken in while the chat works (or waits mid-turn) belongs to that turn; one older
         // than the last turn end, or than what the registry said since, is not a turn of now.
         if e.queued, s.status == .working || s.status == .waiting || ts < max(s.turnEndedAt ?? .distantPast, s.statusSince) { return }
         if s.tool != nil { s.tool = nil }
-        if s.question != nil { s.question = nil }
         if s.recap != nil { s.recap = nil }
-        if s.needsYou != nil { s.needsYou = nil }
         if s.lastReply != nil { s.lastReply = nil }   // the last turn's answer is not this one's
         // Woken by its timer (or the user wrote first): a turn of its own, timed from now.
         if s.wakeAt != nil { s.wakeAt = nil; s.wakeEvery = nil; if s.status == .background { s.turnStartedAt = ts } }
-        if ts > s.seenAt { s.seenAt = ts }   // the user wrote in it
         if s.firstPrompt == nil, let m = e.message, !m.isEmpty { s.firstPrompt = m }
         setStatus(s, .working, at: ts, replay: replay)
+    }
+
+    /// The user wrote in the chat: what it asked is answered.
+    private func userWrote(_ s: AgentSession, at ts: Date) {
+        if s.ask != nil { s.ask = nil }
+        s.announcedAsk = nil
+        if ts > s.promptedAt { s.promptedAt = ts }
+        // What Claude says of a later turn stands (history is read after its record).
+        let said = appStates[s.key].flatMap { $0.outcome == nil ? nil : $0.turnEndedAt }
+        if s.needsYou != nil, ts >= said ?? .distantPast { s.needsYou = nil }
+        if ts > s.seenAt { s.seenAt = ts }
     }
 
     private func toolStarted(_ s: AgentSession, _ e: AgentEvent, at ts: Date, replay: Bool) {
@@ -387,8 +399,6 @@ final class SessionStore {
     }
 
     private func toolEnded(_ s: AgentSession, _ e: AgentEvent, at ts: Date, replay: Bool) {
-        // The question was answered (a tool record written before it was asked answers nothing).
-        if s.status == .waiting, s.question != nil, ts >= s.statusSince { s.question = nil }
         if let t = e.task { taskStarted(s, t, at: ts, replay: replay) }
         if s.tool != nil { s.tool = nil }
         if s.status == .waiting ? ts >= s.statusSince : s.status != .idle || ts > s.statusSince { setStatus(s, .working, at: ts, replay: replay) }
@@ -421,15 +431,10 @@ final class SessionStore {
 
     private func turnEnded(_ s: AgentSession, _ e: AgentEvent, at ts: Date, replay: Bool, real: Bool) {
         if s.tool != nil { s.tool = nil }
-        if let m = e.message, let line = ReplyText.firstLine(m), s.lastReply != line {
-            // Another answer is already here: this one ends a later turn whose start was not seen, and the
-            // question belonged to the earlier one.
-            if s.lastReply != nil, s.question != nil { s.question = nil }
-            s.lastReply = line
-        }
-        // Without a question card (Codex, Claude Code, a later turn): an answer whose last line asks
-        // something waits for the user all the same.
-        if s.question == nil, let q = e.message.flatMap(ReplyText.endingQuestion) { s.question = Question(text: String(q.prefix(300))) }
+        if let line = e.message.flatMap(ReplyText.firstLine), s.lastReply != line { s.lastReply = line }
+        // Without a question card of this turn (Codex, Claude Code): an answer whose last line asks something
+        // asks the user all the same.
+        if s.ask == nil || s.recap == nil, let q = e.message.flatMap(ReplyText.endingQuestion), s.ask != q { s.ask = q }
         if real, ts > (s.turnEndedAt ?? .distantPast) { s.turnEndedAt = ts }
         if isWatched(s) { s.watchedAt = max(s.watchedAt, ts, Date()) }
         if real { noteOffScreen(s, at: ts, replay: replay) }
@@ -455,8 +460,7 @@ final class SessionStore {
         if s.lastReply != nil { s.lastReply = nil }   // an earlier turn's: this one's answer follows its card
         let recap = e.message.flatMap(ReplyText.firstLine)
         if s.recap != recap { s.recap = recap }
-        let q = e.ask.map { Question(text: $0) }
-        if s.question != q { s.question = q }
+        if s.ask != e.ask { s.ask = e.ask }
     }
 
     private func failed(_ s: AgentSession, _ e: AgentEvent, at ts: Date, replay: Bool) {
@@ -481,6 +485,7 @@ final class SessionStore {
         if old == .waiting {
             if let id = s.permission?.replyId { onReleasePermission?(id) }
             s.permission = nil
+            if s.question != nil { s.question = nil }
             onResolved?(s.key)
         }
         if new == .working, old == .idle || old == .error || s.turnStartedAt == nil { s.turnStartedAt = ts }
@@ -522,9 +527,13 @@ final class SessionStore {
     func announceEnd(_ s: AgentSession, at ts: Date, replay: Bool, duration: TimeInterval?) {
         guard !replay, Date().timeIntervalSince(ts) < 30, isShown(s), hidden[s.key] == nil else { return }
         s.announcedEndAt = max(s.announcedEndAt, ts)
-        guard !isWatched(s) else { return }
+        // Woken by work that still runs, it asks the same as before: said once.
+        let ask = s.asksFor == nil ? nil : s.ask ?? ""
+        let again = ask != nil && ask == s.announcedAsk && !s.waitedTasks.isEmpty
+        s.announcedAsk = ask
+        guard !again, !isWatched(s) else { return }
         let d = duration ?? 0
         onIsland?(Island(kind: .done, title: L.t("island.done") + (d >= 20 ? " · " + Fmt.duration(d) : ""),
-                         subtitle: s.displayTitle, text: s.question?.text ?? s.lastReply ?? s.recap, sessionKey: s.key))
+                         subtitle: s.displayTitle, text: s.asksFor ?? s.lastReply ?? s.recap, sessionKey: s.key))
     }
 }

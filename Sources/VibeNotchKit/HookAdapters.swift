@@ -16,7 +16,8 @@ public enum HookAdapters {
             return ev(.sessionEnd)
         case "UserPromptSubmit":
             var e = ev(.turnStart); e.title = j["session_title"] as? String
-            e.message = (j["prompt"] as? String).map { String($0.prefix(300)) }
+            // Not only the user's words: a Monitor's event or a finished command comes as a prompt too, in a tag.
+            e.message = (j["prompt"] as? String).flatMap { $0.hasPrefix("<") ? nil : String($0.prefix(300)) }
             return e
         case "PreToolUse":
             // Tools of a subagent (it may run in the background) are not the parent chat working.

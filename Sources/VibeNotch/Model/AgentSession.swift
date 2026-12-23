@@ -56,7 +56,8 @@ final class AgentSession: Identifiable {
     var appStarred = false
     /// A run of this scheduled task (Claude desktop): marked with a clock; only the latest run is listed.
     var scheduledTask: String?
-    /// A scheduled run that stopped on something only the user can do: what that is, in Claude's words.
+    /// Its last turn stopped on something only the user can do: what that is, in Claude's own summary of the
+    /// turn (Claude desktop). A scheduled run is amber for it; any other chat is done, and asks.
     var needsYou: String?
     /// The user's first message — the title when nothing better is known.
     var firstPrompt: String?
@@ -65,9 +66,17 @@ final class AgentSession: Identifiable {
     /// First line of how the agent summed up this turn (Claude desktop): shown only when the turn has no
     /// answer in words (a recap is often in another language, and says something else).
     var recap: String?
-    /// A question for the user: asked mid-turn (AskUserQuestion, until answered) or the one the turn ends
-    /// with (Claude desktop, until read or a new turn). Answered in the agent's app, never from VibeNotch.
+    /// A question asked mid-turn (AskUserQuestion): the chat waits until it is answered in the agent's app.
     var question: Question?
+    /// The question its last turn ended with. Only the user answers it: a turn the agent began by itself (a
+    /// Monitor's event, a finished command, a timer) leaves it open, unless it ends with another one.
+    var ask: String?
+    /// What the chat, its turn over, wants from the user, in one line. Nil: nothing.
+    var asksFor: String? { scheduledTask != nil ? needsYou ?? ask : ask ?? needsYou }
+    /// The question last announced with an event ("" for `needsYou`), until the user writes.
+    @ObservationIgnored var announcedAsk: String?
+    /// When the user last wrote in it.
+    @ObservationIgnored var promptedAt: Date = .distantPast
     var turnEndedAt: Date?
     /// The end of turn last announced with an event ("done" / "asks you"): the same end reported by
     /// another source (transcript, hook, registry) is not announced twice.

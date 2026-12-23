@@ -61,10 +61,10 @@ import VibeNotchKit
         #expect(store.sessions["claude-code:s1"]?.lastReply == nil)
     }
 
-    /// History read at startup, after the app said when the last turn ended: the last answer decides the
-    /// question, whether its turn began with pasted text or by itself (a Monitor, a timer).
+    /// History read at startup, after the app said when the last turn ended: a question the user has written
+    /// after (pasted text too) is answered; one the agent went on after by itself (a Monitor, a timer) is not.
     @Test(arguments: ["<pasted_content id=\\\"a1\\\">log</pasted_content>", nil] as [String?])
-    func anOldQuestionDoesNotOutliveTheNextAnswer(prompt: String?) {
+    func onlyTheUserAnswersAnOldQuestion(prompt: String?) {
         let store = SessionStore()
         store.runningAgents = ["claude-code"]
         let iso = ISO8601DateFormatter()
@@ -85,7 +85,7 @@ import VibeNotchKit
         lines.append(answer(700, "All sent."))
         let src = ClaudeSource(deliver: { _, _ in }, deliverRegistry: { _, _ in })
         for l in lines { store.apply(src.parse(Data(l.utf8), session: "s1", cutoff: History.cutoff), replay: true, create: false) }
-        #expect(s(store).question == nil)
+        #expect(s(store).ask == (prompt == nil ? "Shall I send it?" : nil))
         #expect(s(store).lastReply == "All sent.")
     }
 
@@ -101,7 +101,7 @@ import VibeNotchKit
             e.message = "Done, tests pass."
             store.apply(e)
         }
-        #expect(s(store).question?.text == "Commit it?")
+        #expect(s(store).ask == "Commit it?")
     }
 
     /// The chat's process exits a while after its answer: a chat Claude lists keeps its row and its answer.

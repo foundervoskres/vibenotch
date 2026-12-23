@@ -41,7 +41,7 @@ import VibeNotchKit
         store.apply(end)
         let s = store.sessions["\(agent):s1"]!
         #expect(store.attention(s) == .done)
-        #expect(s.question?.text == "Which colour should the button be?")
+        #expect(s.ask == "Which colour should the button be?")
         // Done, like any finished turn; the question is the event's text.
         #expect(islands().map(\.kind) == [.done])
         #expect(islands().first?.text == "Which colour should the button be?")

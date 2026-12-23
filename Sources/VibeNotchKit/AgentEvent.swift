@@ -72,6 +72,9 @@ public struct AgentEvent: Equatable, Sendable {
     /// `turn.start` read from the agent's input queue (a timer firing, a message, a finished background task):
     /// no hook reports such a turn. While the chat already works, it is the same turn (not in the socket protocol).
     public var queued = false
+    /// `turn.start` read from Claude's transcript, which says that the user wrote it. The hook of a Claude turn
+    /// comes for one it began by itself too (not in the socket protocol).
+    public var typed = false
 
     public init(agent: String, session: String, kind: Kind, ts: Date? = nil, cwd: String? = nil) {
         self.agent = agent; self.session = session; self.kind = kind; self.ts = ts; self.cwd = cwd
@@ -93,7 +96,7 @@ public struct AgentEvent: Equatable, Sendable {
         parent = json["parent"].flatMap(Self.string).map { String($0.prefix(200)) }
         detail = (json["detail"] as? String).map { String($0.prefix(4000)) }
         replyId = (json["reply_id"] as? String).map { String($0.prefix(64)) }
-        message = (json["message"] as? String).map { String($0.prefix(200)) }
+        message = (json["message"] as? String).map(ReplyText.kept)
         pid = (json["pid"] as? NSNumber)?.int32Value
         task = (json["task"] as? [String: Any]).flatMap(Self.task)
         tasks = (json["tasks"] as? [[String: Any]]).map { $0.prefix(50).compactMap(Self.task) }

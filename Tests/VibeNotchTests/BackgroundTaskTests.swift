@@ -409,7 +409,7 @@ import VibeNotchKit
     }
 }
 
-/// Claude desktop: a turn that ends with a question card waits for the user.
+/// Questions of a chat: one a turn ends with (Claude desktop: on its card), one asked mid-turn.
 @MainActor
 @Suite struct QuestionTests {
     func setup() -> (SessionStore, AgentSession, () -> [Island]) {
@@ -436,7 +436,7 @@ import VibeNotchKit
         #expect(store.attention(s) == .working)  // the turn is still going
         store.apply(AgentEvent(agent: "claude-code", session: "q1", kind: .turnEnd, ts: Date().addingTimeInterval(-2)))
         #expect(store.attention(s) == .done)
-        #expect(s.question?.text == "Remove the Agents section?")
+        #expect(s.ask == "Remove the Agents section?")
         #expect(islands().map(\.kind) == [.done])  // done, with the question as its text
         #expect(islands().first?.text == "Remove the Agents section?")
         s.appUnread = false  // read in the app
@@ -463,8 +463,11 @@ import VibeNotchKit
         let (store, s, _) = setup()
         store.apply(recap("Remove the Agents section?"))
         store.apply(AgentEvent(agent: "claude-code", session: "q1", kind: .turnEnd, ts: Date().addingTimeInterval(-2)))
-        store.apply(AgentEvent(agent: "claude-code", session: "q1", kind: .turnStart, ts: Date()))
-        #expect(s.question == nil)
+        var prompt = AgentEvent(agent: "claude-code", session: "q1", kind: .turnStart, ts: Date())
+        store.apply(prompt)    // the hook, at once
+        prompt.typed = true
+        store.apply(prompt)    // the transcript: the user's words
+        #expect(s.ask == nil)
         #expect(store.attention(s) == .working)
     }
 
@@ -557,13 +560,12 @@ import VibeNotchKit
         let note = #"{"parentUuid":"p","type":"user","isMeta":true,"timestamp":"\#(ts(20))","message":{"role":"user","content":"<system-reminder>x</system-reminder>"}}"#
         let done = #"{"parentUuid":"p","type":"assistant","timestamp":"\#(ts(10))","message":{"stop_reason":"end_turn","content":[{"type":"text","text":"Sent."}]}}"#
         #expect(source.parse(Data(note.utf8), session: "h", cutoff: cutoff).isEmpty)
-        #expect(source.parse(Data(typed.utf8), session: "h").isEmpty)   // live: the prompt hook says it
         let events = [asked, typed, done].flatMap { source.parse(Data($0.utf8), session: "h", cutoff: cutoff) }
         #expect(events.map(\.kind) == [.turnEnd, .turnStart, .turnEnd])
         let store = SessionStore()
         store.runningAgents = [AgentInfo.claude]
         for e in events { store.apply(e, replay: true) }
-        #expect(store.sessions["\(AgentInfo.claude):h"]?.question == nil)
+        #expect(store.sessions["\(AgentInfo.claude):h"]!.ask == nil)
     }
 
     @Test func aStoppedTurnStaysStopped() {

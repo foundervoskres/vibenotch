@@ -30,14 +30,15 @@ struct AppChatState: Equatable {
     var activityAt: Date?
     /// Claude only: the scheduled task this chat is a run of.
     var scheduledTaskId: String?
-    /// A scheduled run: when it started and what Claude wrote about how it ended.
+    /// A scheduled run: when it started.
     var startedAt: Date? = nil
+    /// Claude only: what it wrote about how the last turn ended.
     var outcome: RunOutcome? = nil
     /// Codex only: a thread an agent started for itself.
     var subagent = false
 }
 
-/// How a scheduled run ended, in Claude's own summary of its last turn (`postTurnSummary`).
+/// How a chat's last turn (a scheduled run) ended, in Claude's own summary of it (`postTurnSummary`).
 struct RunOutcome: Equatable {
     /// It stopped on something only the user can do (`blocked`, or an action asked of them).
     var needsYou = false
@@ -199,7 +200,7 @@ final class ClaudeChatStateSource {
                             activityAt: date("lastTurnEdgeAt") ?? date("lastActivityAt") ?? date("createdAt"),
                             scheduledTaskId: j["scheduledTaskId"] as? String,
                             startedAt: date("createdAt"),
-                            outcome: j["scheduledTaskId"] != nil && current ? RunOutcome(summary) : nil)
+                            outcome: current ? RunOutcome(summary) : nil)
     }
 }
 

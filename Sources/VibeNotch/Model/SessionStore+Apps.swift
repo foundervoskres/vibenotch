@@ -45,8 +45,7 @@ extension SessionStore {
         if s.hostId == nil, let h = st.hostId { s.hostId = h }
         if s.cwd == nil, let c = st.cwd { s.cwd = c }
         if s.scheduledTask != st.scheduledTaskId { s.scheduledTask = st.scheduledTaskId }
-        let needs = st.outcome.flatMap { $0.needsYou ? $0.text : nil }
-        if s.needsYou != needs { s.needsYou = needs }
+        applyOutcome(st, to: s)
         if s.parentHostId != st.parentHostId { s.parentHostId = st.parentHostId }
         // The app's own record of the last turn: a chat whose history VibeNotch did not read (started
         // earlier, VibeNotch restarted) still appears and leaves on time.
@@ -56,6 +55,17 @@ extension SessionStore {
         if let a = [st.turnEndedAt, st.activityAt].compactMap({ $0 }).max(), a > s.lastActivityAt.addingTimeInterval(1) {
             s.lastActivityAt = a
         }
+    }
+
+    /// What Claude says of how the last turn ended, unless the user has written since. Not said (yet: Claude
+    /// clears it when a turn starts): what it said before stands, only the user can have done it.
+    private func applyOutcome(_ st: AppChatState, to s: AgentSession) {
+        guard let outcome = st.outcome, let ended = st.turnEndedAt, ended > s.promptedAt else { return }
+        let needs = outcome.needsYou && !outcome.text.isEmpty ? outcome.text : nil
+        guard s.needsYou != needs else { return }
+        s.needsYou = needs
+        // Its command still runs, but the chat waits for the user, not for the command.
+        if s.status == .background, !waitsInBackground(s) { setStatus(s, .idle, at: max(ended, s.statusSince), replay: false) }
     }
 
     /// A chat the app lists that VibeNotch has not heard of (no hook event, no process, its history not
@@ -136,7 +146,7 @@ extension SessionStore {
                 case .error?: result = .failed
                 default: result = st.outcome?.failed == true ? .failed : st.outcome?.needsYou == true ? .needsYou : .done
                 }
-                let said = [st.outcome?.text, s?.question?.text, s?.message, s?.lastReply, s?.recap, st.title]
+                let said = [st.outcome?.text, s?.question?.text, s?.ask, s?.message, s?.lastReply, s?.recap, st.title]
                     .compactMap { $0 }.first { !$0.isEmpty } ?? ""
                 let live = result == .running || result == .waiting
                 return ScheduledRun(id: key, result: result, text: result == .running ? "" : result == .waiting ? s.flatMap(Self.waitingFor) ?? said : said,
