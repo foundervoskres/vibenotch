@@ -28,24 +28,26 @@ import VibeNotchKit
     func ids(_ rows: [SessionStore.Row]) -> [String] { rows.map(\.session.sessionId) }
 
     @Test func chatsThatLeftTheListNewestFirst() {
+        // A scheduled task's latest run leaves like any chat; the one before it is under its task only.
         var run = state("run", hoursAgo: 3); run.scheduledTaskId = "sweep"
+        var before = state("before", hoursAgo: 4); before.scheduledTaskId = "sweep"
         var archived = state("archived", hoursAgo: 3); archived.archived = true
         var helper = state("helper", hoursAgo: 3); helper.subagent = true
         let store = store([state("old", hoursAgo: 5), state("fresh", hoursAgo: 0.1), state("late", hoursAgo: 2),
-                           state("unread", hoursAgo: 4, unread: true), state("ancient", hoursAgo: 30), run, archived, helper])
+                           state("unread", hoursAgo: 4, unread: true), state("ancient", hoursAgo: 30), run, before, archived, helper])
         #expect(Set(ids(store.shown)) == ["fresh", "unread"])
-        #expect(ids(store.earlier) == ["late", "old"])
+        #expect(ids(store.earlier) == ["late", "run", "old"])
         // They have no dot in the notch, and none are shown while their app is closed.
         #expect(store.providerGroups.flatMap(\.dots).map(\.title) == ["unread"])
         store.runningAgents = []
         #expect(store.earlier.isEmpty)
     }
 
-    @Test func atMostTen() {
-        #expect(store((1...14).map { state("c\($0)", hoursAgo: Double($0)) }).earlier.count == 10)
+    @Test func atMostTwenty() {
+        #expect(store((1...23).map { state("c\($0)", hoursAgo: Double($0)) }).earlier.count == 20)
     }
 
-    /// A sub-chat stands under its chat, open, when both left the list; the ten are top-level chats only.
+    /// A sub-chat stands under its chat, open, when both left the list; the twenty are top-level chats only.
     @Test func subChatsStandUnderTheirChat() {
         func sub(_ sid: String, of parent: String, hoursAgo: Double) -> AppChatState {
             var st = state(sid, hoursAgo: hoursAgo)
@@ -55,12 +57,12 @@ import VibeNotchKit
         // "smoke" left the list with its sub-chat; "live" is still listed, so its sub-chat stands on its own.
         let store = store([state("smoke", hoursAgo: 7), sub("promo", of: "smoke", hoursAgo: 2), state("other", hoursAgo: 5),
                            state("live", hoursAgo: 0.1), sub("side", of: "live", hoursAgo: 6)]
-                          + (1...12).map { state("c\($0)", hoursAgo: 8 + Double($0)) })
+                          + (1...22).map { state("c\($0)", hoursAgo: 8 + Double($0) / 2) })
         let rows = store.earlier
         // The group goes by its latest chat: the sub-chat finished 2 h ago.
         #expect(Array(ids(rows).prefix(4)) == ["smoke", "promo", "other", "side"])
         #expect(rows.prefix(4).map(\.depth) == [0, 1, 0, 0])
-        #expect(rows.filter { $0.depth == 0 }.count == 10)
+        #expect(rows.filter { $0.depth == 0 }.count == 20)
         #expect(!rows.contains { $0.hasChildren })   // always open: nothing to fold
     }
 

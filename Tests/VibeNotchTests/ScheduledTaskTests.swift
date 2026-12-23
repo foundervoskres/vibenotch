@@ -79,6 +79,21 @@ import VibeNotchKit
         #expect(store.sessions["claude-code:new"]?.scheduledTask == "sweep")
     }
 
+    /// An older run that is not over, or that the user kept, is not dropped when the task runs again.
+    @Test func anOlderRunThatWaitsOrIsKeptStays() {
+        let store = SessionStore()
+        defer { store.kept = [:] }
+        store.runningAgents = ["claude-code"]
+        store.applyAppStates([run("waits", task: "sweep", ago: 900), run("kept", task: "sweep", ago: 600)])
+        store.apply(AgentEvent(agent: "claude-code", session: "waits", kind: .turnStart, ts: Date()))
+        store.apply(AgentEvent(agent: "claude-code", session: "waits", kind: .permissionRequest, ts: Date()))
+        store.keep(store.sessions["claude-code:kept"]!)
+        store.applyAppStates([run("new", task: "sweep", ago: 60)])
+        #expect(store.latestRuns["sweep"] == "claude-code:new")
+        #expect(store.sessions["claude-code:waits"]?.status == .waiting)
+        #expect(Set(store.shown.map(\.key)) == ["claude-code:waits", "claude-code:kept", "claude-code:new"])
+    }
+
     /// A task's dot means its last run failed, nothing else: a run that went fine has none.
     @Test func onlyAFailedRunIsMarked() {
         let store = SessionStore()

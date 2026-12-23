@@ -224,9 +224,8 @@ final class SessionStore {
         let now = clock
         let own = sessions.values.filter { s in
             guard isShown(s), hidden[s.key] == nil, !s.archived else { return false }
-            // Of a scheduled task's runs only the latest one is listed.
-            if let t = s.scheduledTask, let latest = latestRuns[t], latest != s.key { return false }
             if s.status == .working || s.status == .waiting || s.status == .background || s.goesOn || kept[s.key] != nil { return true }
+            if isOldRun(s) { return false }
             let quiet = now.timeIntervalSince(s.lastActivityAt)
             return quiet < (isUnread(s) ? unreadLimit : readLimit)
         }
@@ -242,13 +241,19 @@ final class SessionStore {
         return out
     }
 
+    /// Of a scheduled task's finished runs only the latest one is listed, here or in "Earlier"; the older ones
+    /// are under the task in the Scheduled line.
+    private func isOldRun(_ s: AgentSession) -> Bool {
+        s.scheduledTask.flatMap { latestRuns[$0] }.map { $0 != s.key } ?? false
+    }
+
     /// Chats of the last day that left the list — read and quiet, or hidden by the user — newest first, at most
-    /// ten top-level ones. A sub-chat stands under its chat when that one is here too, always open; otherwise on
-    /// its own. Plain: they colour nothing and have no dot in the notch. Not listed: runs of scheduled tasks.
+    /// twenty top-level ones. A sub-chat stands under its chat when that one is here too, always open; otherwise
+    /// on its own. Plain: they colour nothing and have no dot in the notch.
     var earlier: [Row] {
         let listed = Set(shown.map(\.key)), now = clock
         let list = sessions.values.filter { s in
-            !listed.contains(s.key) && isShown(s) && !s.archived && s.scheduledTask == nil
+            !listed.contains(s.key) && isShown(s) && !s.archived && !isOldRun(s)
                 && now.timeIntervalSince(s.lastActivityAt) < unreadLimit
         }
         let keys = Set(list.map(\.key))
@@ -272,7 +277,7 @@ final class SessionStore {
             out.append(Row(session: s, depth: depth))
             for c in newestFirst(children[s.key] ?? []) { emit(c, depth + 1) }
         }
-        for r in newestFirst(roots).prefix(10) { emit(r, 0) }
+        for r in newestFirst(roots).prefix(20) { emit(r, 0) }
         return Self.linked(out)
     }
 

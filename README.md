@@ -159,7 +159,8 @@ Read chats have no dot in the notch. A chat with sub-chats shows the most
 urgent state among them: waiting, failed, working, done.
 
 A read chat leaves the list after half an hour (Settings → Chats). **Earlier**,
-under the last chat, opens the ones of the last day that left, and those you hid.
+under the last chat, opens the ones of the last day that left, and those you hid;
+of a scheduled task, its latest run.
 ↩ on a read chat keeps it in the list until you reply or hide it; in Earlier it
 puts the chat back.
 
