@@ -15,6 +15,8 @@ struct ListeningPort: Identifiable, Hashable {
     var project: String? = nil
     /// A known database or cache: nothing to open in a browser.
     var service = false
+    /// Not a service macOS itself runs (`brew services`): stopped, that one is started again at once.
+    var stoppable = true
     /// The command line, for the tooltip.
     var command: String? = nil
     var startedAt: Date? = nil
@@ -42,7 +44,7 @@ enum PortScanner {
         for pid in pids.prefix(Int(count)) where pid > 0 && pid != myPid {
             let ports = ProcessTree.listeningPorts(pid)
             guard !ports.isEmpty else { continue }
-            // A server a chat started is shown whatever it is (e.g. Python runs from inside Python.app).
+            // A server a chat started is shown whatever it is.
             let owner = owners.isEmpty ? nil : self.owner(of: pid, in: owners)
             guard owner != nil || isDevProcess(pid) else { continue }
             let name = processName(pid)
@@ -54,10 +56,14 @@ enum PortScanner {
                 out.append(ListeningPort(port: port, pid: pid, process: name,
                                          chat: owner?.title, taskKey: owner?.key, taskId: owner?.id,
                                          name: what.name, project: what.project, service: what.service,
+                                         stoppable: !what.service || ProcessTree.parent(of: pid) != nil,
                                          command: command.map { String($0.prefix(200)) },
                                          startedAt: ProcessTree.startTime(pid), memory: ProcessTree.footprint(pid)))
             }
         }
+        // Several processes on one port (uvicorn --reload, gunicorn, nginx): the parent is the server.
+        let held = Set(out.map(\.id))
+        out.removeAll { p in ProcessTree.parent(of: p.pid).map { held.contains("\(p.port)-\($0)") } ?? false }
         // Servers started by chats first: they are the ones the user is working with.
         return out.sorted { ($0.chat == nil ? 1 : 0, $0.port) < ($1.chat == nil ? 1 : 0, $1.port) }
     }
@@ -97,7 +103,7 @@ enum PortScanner {
         var buf = [CChar](repeating: 0, count: 4096)
         guard proc_pidpath(pid, &buf, UInt32(buf.count)) > 0 else { return false }
         let path = String(cString: buf)
-        if path.contains(".app/") { return false }
+        if path.contains(".app/"), !path.contains("/Python.app/") { return false }   // Python itself is one
         for system in ["/System/", "/usr/libexec/", "/usr/sbin/", "/sbin/", "/Library/Apple/"] where path.hasPrefix(system) {
             return false
         }

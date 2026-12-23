@@ -264,7 +264,7 @@ private struct PortLine: View {
             Spacer(minLength: 6)
             if hover.wrappedValue {
                 if !port.service { SmallButton(title: L.t("open")) { ports.open(port) } }
-                SmallButton(title: L.t("port.stop")) { ports.confirmStop(port) }
+                if port.stoppable { SmallButton(title: L.t("port.stop")) { ports.confirmStop(port) } }
             } else {
                 Text(meta).font(.system(size: 11.5)).monospacedDigit().foregroundStyle(Theme.tertiary).lineLimit(1).fixedSize()
             }
@@ -277,7 +277,7 @@ private struct PortLine: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(":\(port.port) \(port.name.isEmpty ? port.process : port.name) \(port.project ?? "") \(meta)")
         .accessibilityAction(named: L.t("open")) { if !port.service { ports.open(port) } }
-        .accessibilityAction(named: L.t("port.stop")) { ports.confirmStop(port) }
+        .accessibilityAction(named: L.t("port.stop")) { if port.stoppable { ports.confirmStop(port) } }
     }
 
     private var meta: String {
