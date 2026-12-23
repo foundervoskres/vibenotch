@@ -210,7 +210,7 @@ final class SessionStore {
         // Read, with a timer set or work to wait for: in the background until it goes on, unless it asks
         // something: then the user is the one it waits for.
         case .idle: return isUnread(s) ? (s.needsYou != nil && s.scheduledTask != nil ? .needsYou : .done)
-            : s.asksFor == nil && (s.wakeAt != nil || waitsInBackground(s)) ? .background : .read
+            : s.asksFor == nil && s.goesOn ? .background : .read
         }
     }
 
@@ -467,8 +467,14 @@ final class SessionStore {
         if replay, ts > s.seenAt { s.seenAt = ts }
         if let list = e.tasks { reconcileTasks(s, list, at: ts) }
         if let w = e.wakeups { setWakeups(s, w) }
-        // Background work still running: the agent continues by itself, so this is not "done" yet.
         let old = s.status
+        if s.promptedAt > s.answeredAt {
+            s.answeredAt = ts
+            s.answered = true
+        } else if old == .working, s.answered, s.answeredAt <= max(s.seenAt, s.watchedAt, appStates[s.key]?.focusedAt ?? .distantPast) {
+            s.answered = false   // a turn the agent began by itself, its answer to the user read before
+        }
+        // Background work still running: the agent continues by itself, so this is not "done" yet.
         setStatus(s, waitsInBackground(s) ? .background : .idle, at: ts, replay: replay)
         // History read after the app already said "idle" (later than this end): its task had put the chat in the
         // background, its question takes it out.
@@ -550,16 +556,18 @@ final class SessionStore {
     /// The turn is over: "done" — any answer, however quick (the user may have gone elsewhere), but not for
     /// the chat the user is looking at right now (its answer is in front of them); the time only for long
     /// turns. A turn that ends by asking something is done too: the question is its text, like on its row.
+    /// While its work still runs it only "answered": done comes when that is over.
     func announceEnd(_ s: AgentSession, at ts: Date, replay: Bool, duration: TimeInterval?) {
         guard !replay, Date().timeIntervalSince(ts) < 30, isShown(s), hidden[s.key] == nil else { return }
+        let answer = s.answeredAt > s.announcedEndAt
         s.announcedEndAt = max(s.announcedEndAt, ts)
-        // Woken by work that still runs, it asks the same as before: said once.
+        // Woken by work that still runs, it asks the same as before, or its answer waits unread: said once.
         let ask = s.asksFor == nil ? nil : s.ask ?? ""
-        let again = ask != nil && ask == s.announcedAsk && !s.waitedTasks.isEmpty
+        let again = !answer && !s.waitedTasks.isEmpty && (ask == nil ? s.wakeAt == nil : ask == s.announcedAsk)
         s.announcedAsk = ask
         guard !again, !isWatched(s) else { return }
         let d = duration ?? 0
-        onIsland?(Island(kind: .done, title: L.t("island.done") + (d >= 20 ? " · " + Fmt.duration(d) : ""),
+        onIsland?(Island(kind: .done, title: L.t(s.waitedTasks.isEmpty ? "island.done" : "island.answered") + (d >= 20 ? " · " + Fmt.duration(d) : ""),
                          subtitle: s.displayTitle, text: s.asksFor ?? s.lastReply ?? s.recap, sessionKey: s.key))
     }
 }

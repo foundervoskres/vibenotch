@@ -333,7 +333,7 @@ struct SessionRow: View {
                         // The spinner first: every time in the column ends at the same right edge.
                         HStack(spacing: 6) {
                             if live { Spinner(still: model.ui.reduceMotion).frame(width: 14, height: 14) }
-                            if let t = collapsed ? row?.runningSince : s.isRunningWork ? s.turnStartedAt : nil {
+                            if let t = collapsed ? row?.runningSince : s.runningSince {
                                 Text(Fmt.elapsed(since: t, now: now))
                                     .font(.system(size: 11)).monospacedDigit().foregroundStyle(Theme.secondary)
                             }

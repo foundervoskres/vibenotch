@@ -139,7 +139,37 @@ import VibeNotchKit
         store.apply(written(ago: 3))
         store.applyAppStates([try record("blocked", "Confirm the restart", endedAgo: 9)])
         store.apply(ev(.turnEnd, ago: 1, "Restarted."))
-        #expect(s.asksFor == nil && store.attention(s) == .background)
+        #expect(s.asksFor == nil && store.attention(s) == .done)
+    }
+
+    /// The user writes while a command from before still runs: the answer is news at once, said once. Read, the
+    /// chat is in the background with the command, timed from its start. Turns of its own stay quiet meanwhile.
+    @Test(arguments: [false, true]) func anAnswerToTheUserIsNews(readBeforeItWakes: Bool) throws {
+        let (store, islands) = store()
+        store.apply(ev(.turnStart, ago: 28))
+        store.apply(ev(.toolEnd, ago: 27, task: "m"))
+        store.apply(ev(.turnEnd, ago: 26, "Watching the match."))
+        let s = store.sessions[key]!
+        #expect(store.attention(s) == .background && islands().isEmpty)
+        store.apply(written(ago: 20))
+        store.apply(ev(.turnEnd, ago: 15, "Eight bets today."))
+        store.apply(ev(.turnEnd, ago: 14, "Eight bets today."))   // the same end from another source
+        #expect(store.attention(s) == .done)
+        #expect(islands().map(\.text) == ["Eight bets today."] && islands()[0].title == L.t("island.answered"))
+        if readBeforeItWakes {
+            s.watchedAt = Date().addingTimeInterval(-12)
+            #expect(store.attention(s) == .background)
+            #expect(s.runningSince == s.waitedTasks[0].startedAt)
+        }
+        store.apply(try woken(ago: 10))
+        store.apply(ev(.turnEnd, ago: 5, "Half-time, still watching."))
+        #expect(store.attention(s) == (readBeforeItWakes ? .background : .done))
+        #expect(islands().count == 1)
+        // The work is over, and so is the turn it woke: done.
+        store.apply(try woken(ago: 4))
+        store.taskEnded(key: s.key, id: "m")
+        store.apply(ev(.turnEnd, ago: 2, "The match is over."))
+        #expect(store.attention(s) == .done && islands().count == 2 && islands()[1].title.hasPrefix(L.t("island.done")))
     }
 
     /// Read back at launch, after Claude's record: what it says of the last turn stands.

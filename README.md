@@ -82,13 +82,13 @@ dot stays teal until you do.
 An agent ends its turn while tests, a build or a subagent still run. The app
 says finished; the work isn't. VibeNotch lists that work under the chat — what
 it does and how long it has run — keeps the chat *in the background*, and says
-*done* only when it's over and the agent doesn't pick up again. A command that
-hangs or was left running can be stopped from its row (point at it, Stop): the
-command and what it started end, and the agent sees it end. An answer that ends by
-asking you something is done at once, whatever still runs, and stays so until you
-reply: a monitor or a command that wakes the agent answers nothing. A chat that set
-itself a timer is done at once, whatever still runs; once read, it stays and shows
-when it wakes.
+*done* only when it's over and the agent doesn't pick up again. An answer to
+what you wrote never waits for that: the notch says *answered* at once, and the
+chat is teal until you read it. A command that hangs or was left running can be
+stopped from its row (point at it, Stop): the command and what it started end, and
+the agent sees it end. A question to you stays open until you reply: a monitor or a
+command that wakes the agent answers nothing. A chat that set itself a timer, once
+read, stays and shows when it wakes.
 
 ### Allow without switching windows
 

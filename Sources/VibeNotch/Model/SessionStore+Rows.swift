@@ -180,7 +180,7 @@ extension SessionStore {
             // A waiting sub-chat is always shown itself: its parent does not speak for it.
             let best = desc.map(attention).filter { $0 != .waiting }.reduce(attention(s), min)
             let isOpen = expandedParents.contains(s.key)
-            let since = ([s] + desc).filter(\.isRunningWork).compactMap(\.turnStartedAt).min()
+            let since = ([s] + desc).compactMap(\.runningSince).min()
             out.append((Row(session: s, depth: depth, hasChildren: !kids.isEmpty || !tasks.isEmpty || !plan.isEmpty, expanded: isOpen, subtree: best,
                             runningSince: since, divided: divided), visible))
             // The chat's own work right under it — its plan, then its background tasks — then the chats

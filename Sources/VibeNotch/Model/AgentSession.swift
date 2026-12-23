@@ -78,8 +78,11 @@ final class AgentSession: Identifiable {
     var asksFor: String? { scheduledTask != nil ? needsYou ?? ask : ask ?? needsYou }
     /// The question last announced with an event ("" for `needsYou`), until the user writes.
     @ObservationIgnored var announcedAsk: String?
-    /// When the user last wrote in it.
+    /// When the user last wrote in it, and when the turn that answered that ended.
     @ObservationIgnored var promptedAt: Date = .distantPast
+    @ObservationIgnored var answeredAt: Date = .distantPast
+    /// Its last turn answered the user, or an earlier one did and that answer is still unread.
+    var answered = false
     var turnEndedAt: Date?
     /// The end of turn last announced with an event ("done" / "asks you"): the same end reported by
     /// another source (transcript, hook, registry) is not announced twice.
@@ -100,6 +103,8 @@ final class AgentSession: Identifiable {
     /// Something in the chat runs right now: its own turn, or background work it waits for (a timer
     /// that will wake it is not running). Its row spins.
     var isRunningWork: Bool { status == .working || ((status == .background || status == .idle) && !waitedTasks.isEmpty) }
+    /// Since when that runs: its turn, or, once it is over, the oldest work left.
+    var runningSince: Date? { status == .idle ? waitedTasks.map(\.startedAt).min() : isRunningWork ? turnStartedAt : nil }
     /// Its turn is over, but not the chat: a timer will wake it, or its work still runs.
     var goesOn: Bool { wakeAt != nil || !waitedTasks.isEmpty }
     /// Fallback read rule (no app data): read once the user opened it from the notch or wrote in it.

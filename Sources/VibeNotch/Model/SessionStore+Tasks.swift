@@ -3,7 +3,8 @@ import VibeNotchKit
 
 /// Background work of a chat: commands run with `run_in_background`, background subagents, Monitors.
 /// A chat whose turn ended while such work runs is "in the background", not done: the agent
-/// continues by itself when the work ends. Servers (a task listening on a port) are not waited for.
+/// continues by itself when the work ends (its answer to what the user wrote is told at once). Servers (a
+/// task listening on a port) are not waited for.
 extension SessionStore {
     /// How long a chat whose last task ended may take to wake up before it counts as done.
     static let wakeGrace: TimeInterval = 4
@@ -98,8 +99,11 @@ extension SessionStore {
 
     /// Background work to wait for before the chat is done. With a timer set the agent has said itself when it
     /// comes back, whatever still runs (maybe for hours): its answer is here, so it is done now. So is one that
-    /// asks the user something: now it is their turn, not the command's.
-    func waitsInBackground(_ s: AgentSession) -> Bool { !s.waitedTasks.isEmpty && s.wakeAt == nil && s.asksFor == nil }
+    /// asks the user something: now it is their turn, not the command's. And one that answered what the user
+    /// wrote: that is news, whatever else it runs.
+    func waitsInBackground(_ s: AgentSession) -> Bool {
+        !s.waitedTasks.isEmpty && s.wakeAt == nil && s.asksFor == nil && !s.answered
+    }
 
     /// The agent's whole list of timers (from the end of its turn): the earliest next firing is kept.
     /// The chat is done like any other; once read, it shows when it wakes (see `attention`).
