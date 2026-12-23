@@ -94,9 +94,13 @@ when it wakes.
 
 <p align="center"><img src="docs/images/permission.png" width="680" alt="A permission request in the notch: the full command, Deny and Allow"></p>
 
-The full command or path, with Deny and Allow — under the notch, or in the
-waiting row of the menu bar's list on a display without one. Only your click
-decides; ignore it and Claude's own dialog takes over. *(Claude)*
+The full command, path or plan, with Deny and Allow — under the notch, or in the
+waiting row of the menu bar's list on a display without one. Claude's own dialog
+is there all along: the first answer counts, yours in the notch or yours in
+Claude. Several requests at once come one after another. What only Claude itself
+can ask — access to an app on your Mac, a tool that wants its own confirmation —
+waits in amber without buttons: click to answer there. *(Claude, in the app or in
+a terminal)*
 
 <p align="center"><img src="docs/images/question.png" width="680" alt="Under the notch: Claude asks which payment provider the form should use"></p>
 
@@ -131,7 +135,7 @@ events instead of polling.
 | Live status, sub-chats, the agent's plan | ✓ | ✓ | ✓ | no sub-chats |
 | Background commands and subagents (*done means done*) | ✓ | ✓ | — | — |
 | Click to open the exact chat | ✓ | brings Claude forward | ✓ | brings DeepSeek forward |
-| Allow / Deny from the notch or the menu bar | ✓ | shown, answered in the terminal | asks in ChatGPT | not shown |
+| Allow / Deny from the notch or the menu bar | ✓ | ✓ | asks in ChatGPT | not shown |
 | A question mid-turn counts as waiting | ✓ | ✓ | — | ✓ |
 | Scheduled tasks | ✓ | — | — | — |
 
@@ -220,9 +224,8 @@ is already gone, leftover hook entries do nothing.
   so the notch agrees with the app.
 - **Hooks** (Claude) — the instant *needs permission* signal and the background
   tasks of a turn. The hook helper writes one line to a local socket and exits;
-  every hook but one is fire-and-forget. The permission hook of Claude desktop
-  waits for your click in the notch, up to about a minute; without one,
-  Claude's own dialog decides as usual.
+  every hook but one is fire-and-forget. The permission hook waits for your
+  click in the notch, up to ten minutes, next to Claude's own dialog.
 
 <details>
 <summary><b>Other agents</b></summary>

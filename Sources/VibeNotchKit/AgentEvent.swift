@@ -55,7 +55,7 @@ public struct AgentEvent: Equatable, Sendable {
     public var detail: String?
     /// Set on a `permission.request` by a client that keeps the connection open for an answer.
     /// VibeNotch writes `hold` within 1 s if the user can answer from the notch, then one final line
-    /// within 60 s: `allow`, `deny` (only from a click in the notch) or `none` (decide nothing).
+    /// within 10 minutes: `allow`, `deny` (only from a click in the notch) or `none` (decide nothing).
     public var replyId: String?
     public var message: String?
     public var pid: Int32?

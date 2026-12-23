@@ -48,8 +48,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// folder, with its own socket and made-up agent files; nothing real is read. Off otherwise.
     let qa = CommandLine.arguments.contains("--qa") && ProcessInfo.processInfo.environment["VIBENOTCH_ROOT"] != nil
 
-    /// The app in front (a seam for `make qa`).
-
     /// The mascot says goodbye: on the user's own Quit the notch closes its eyes, then VibeNotch quits. Not when
     /// asked to quit by another app (a new copy replacing this one, logout: an Apple event), nor in checks or demos.
     private var saidGoodbye = false
@@ -317,14 +315,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// Socket events. A permission request whose hook waits for an answer is held while the agent's chats
     /// are shown (in the notch, or in the menu bar's list, where the waiting row has the same Deny and Allow),
-    /// whatever app is in front: Claude's own dialog is open at the same time, and an answer there lets the
-    /// hook go (Claude's registry turns from "waiting" to "busy"). Otherwise the hook is released at once and
-    /// decides nothing: the agent is never kept waiting.
+    /// whatever app is in front: Claude's own dialog (or prompt, in a terminal) is open at the same time, and an
+    /// answer there lets the hook go (Claude's registry turns from "waiting" to "busy"). Otherwise the hook is
+    /// released at once and decides nothing: the agent is never kept waiting.
     func receive(_ events: [AgentEvent]) {
         var events = events
         for i in events.indices {
             guard let id = events[i].replyId else { continue }
-            if store.isShown(events[i].agent) {
+            if store.sessions["\(events[i].agent):\(events[i].session)"].map(store.isShown) ?? store.isShown(events[i].agent) {
                 server?.reply(id, "hold", final: false)
                 // The hook waits at most 10 minutes; let it go a little earlier, so it never runs into Claude's limit.
                 // Answered in Claude's own dialog, it goes as soon as Claude's registry says so.

@@ -231,12 +231,12 @@ extension SessionStore {
                 case "busy", "working", "running": e.kind = .turnStart
                 case "idle", "ready": e.kind = .turnEnd
                 default:
-                    if st.contains("wait") || st.contains("permission") || st.contains("input") { e.kind = .inputRequest }
+                    if Self.waits(st) { e.kind = .inputRequest }
                 }
                 // From "waiting" back to "busy": the request was answered (in Claude's own dialog too), so the
                 // chat works on and the notch lets its hook go. Any other "busy" while it waits or works says nothing new.
                 if e.kind == .turnStart {
-                    if prev?.contains("wait") == true { e.kind = .toolEnd }
+                    if prev.map(Self.waits) == true { e.kind = .toolEnd }
                     else if sessions[key]?.status == .waiting || sessions[key]?.status == .working { e.kind = .heartbeat }
                 }
             }
@@ -275,24 +275,55 @@ extension SessionStore {
 
     /// Only an explicit click calls this.
     func answer(_ s: AgentSession, allow: Bool) {
-        guard let id = s.permission?.replyId else { return }
-        onAnswerPermission?(id, allow)
+        guard let asked = s.permission, let id = asked.replyId else { return }
+        let others = s.heldPermissions
         s.permission = nil
+        s.heldPermissions = []
+        onAnswerPermission?(id, allow)
         s.tool = nil
         setStatus(s, .working, at: Date(), replay: true)
-        onResolved?(s.key)
+        s.heldPermissions = others
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self, weak s] in
+            if let self, let s { self.checkAnswered(s, asked) }
+        }
     }
+
+    /// A second after an answer: Claude's registry still says the chat waits. Another request is open too
+    /// (tools called at once): it is next. Or Claude did not take the answer (some tools must be allowed in
+    /// the app itself): the chat still waits for the user, there.
+    func checkAnswered(_ s: AgentSession, _ asked: Permission) {
+        guard s.status == .working else { return }   // a new request is shown already, or the turn is over
+        guard registryWaits(s) else { return releaseHeld(s) }
+        s.permission = s.heldPermissions.popLast() ?? Permission(tool: asked.tool, name: asked.name, detail: asked.detail)
+        setStatus(s, .waiting, at: Date(), replay: false)
+    }
+
+    /// A held request is over when Claude's registry says so (a moment later), not when some other hook comes:
+    /// hooks run side by side, and tools called at once end one by one.
+    func staysHeld(_ s: AgentSession) -> Bool {
+        guard s.status == .waiting, let id = s.permission?.replyId else { return false }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self, weak s] in
+            guard let self, let s, s.status == .waiting, s.permission?.replyId == id, !registryWaits(s) else { return }
+            setStatus(s, .working, at: Date(), replay: true)
+        }
+        return true
+    }
+
+    func releaseHeld(_ s: AgentSession) {
+        for id in s.heldPermissions.compactMap(\.replyId) { onReleasePermission?(id) }
+        s.heldPermissions = []
+    }
+
+    /// Claude's registry says the chat waits for the user (it says so until nothing in the chat does).
+    func registryWaits(_ s: AgentSession) -> Bool { registryStatus[s.key].map(Self.waits) ?? false }
+    static func waits(_ registry: String) -> Bool { ["wait", "permission", "input"].contains { registry.contains($0) } }
 
     /// The hook stopped waiting (gave up, or was released): the request is now only answerable in the app,
     /// and its event, which can no longer be answered, goes (the next one in line shows).
     func permissionReleased(_ replyId: String) {
-        for s in sessions.values where s.permission?.replyId == replyId { s.permission?.replyId = nil; onResolved?(s.key) }
-    }
-
-    /// Release every request of an agent whose app the user just switched to — its dialog takes over.
-    func releasePermissions(agent: String) {
-        for s in sessions.values where s.agent == agent {
-            if let id = s.permission?.replyId { onReleasePermission?(id); s.permission?.replyId = nil; onResolved?(s.key) }
+        for s in sessions.values {
+            s.heldPermissions.removeAll { $0.replyId == replyId }
+            if s.permission?.replyId == replyId { s.permission?.replyId = nil; onResolved?(s.key) }
         }
     }
 

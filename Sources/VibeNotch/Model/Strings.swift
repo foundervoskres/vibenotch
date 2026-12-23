@@ -57,6 +57,7 @@ enum L {
         case "Grep", "Glob": return russian ? "Искать в файлах" : "Search files"
         case "WebFetch": return russian ? "Открыть страницу" : "Open page"
         case "WebSearch": return russian ? "Искать в интернете" : "Search the web"
+        case "ExitPlanMode": return russian ? "Принять план" : "Approve plan"
         case "Task", "Agent": return russian ? "Запустить агента" : "Start agent"
         default:
             // An MCP tool by its own part of the name; words from snake_case, kebab-case and camelCase.

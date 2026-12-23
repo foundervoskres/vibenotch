@@ -61,6 +61,7 @@ public enum ToolSummary {
     /// the plain values of the input as "key: value" lines — never raw JSON.
     public static func detail(tool: String, input: [String: Any]?) -> String? {
         guard let input else { return nil }
+        if tool == "ExitPlanMode", let plan = input["plan"] as? String { return plan }
         if let c = commandString(input["command"] ?? input["cmd"]) { return c }
         if let p = (input["file_path"] ?? input["notebook_path"] ?? input["path"]) as? String { return p }
         if let u = input["url"] as? String { return u }

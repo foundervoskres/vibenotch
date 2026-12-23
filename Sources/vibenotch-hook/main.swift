@@ -58,21 +58,12 @@ switch mode {
 case "claude":
     guard let j = readJSONObject(), let e0 = HookAdapters.claude(j) else { break }
     var e = e0
-    // Only Claude desktop shows its own approval dialog while the hook waits; a terminal session would
-    // sit at its prompt until VibeNotch let go, so it is only told (no answer from the notch).
     if (j["hook_event_name"] as? String) == "PermissionRequest", e.kind == .permissionRequest,
-       ProcessInfo.processInfo.environment["CLAUDE_CODE_ENTRYPOINT"] == "claude-desktop" {
+       HookAdapters.canAnswer(entrypoint: ProcessInfo.processInfo.environment["CLAUDE_CODE_ENTRYPOINT"]) {
         // Ask VibeNotch; only an explicit click there produces a decision. Anything else: print
-        // nothing, and the agent shows its own approval dialog as usual.
+        // nothing, and the answer is given in Claude as usual.
         e.replyId = UUID().uuidString
-        switch SocketClient.request(e) {
-        case "allow":
-            print(#"{"hookSpecificOutput":{"hookEventName":"PermissionRequest","decision":{"behavior":"allow"}}}"#)
-        case "deny":
-            print(#"{"hookSpecificOutput":{"hookEventName":"PermissionRequest","decision":{"behavior":"deny","message":"Denied by the user from the VibeNotch notch."}}}"#)
-        default:
-            break
-        }
+        if let output = HookAdapters.permissionOutput(SocketClient.request(e), to: j) { print(output) }
     } else {
         SocketClient.send([e])
     }

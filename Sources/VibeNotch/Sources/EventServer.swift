@@ -11,12 +11,18 @@ final class EventServer {
     private var clients: [Int32: (DispatchSourceRead, Data)] = [:]
     private let deliver: ([AgentEvent]) -> Void
     private let maxLine = 64 << 10
+    private let path: String
+    private let idleLimit: TimeInterval
     /// Clients waiting for an answer (permission requests): reply id → fd.
     private var waiting: [String: Int32] = [:]
     /// The waiting client went away (the hook gave up): reply id.
     var onReplyGone: ((String) -> Void)?
 
-    init(deliver: @escaping ([AgentEvent]) -> Void) { self.deliver = deliver }
+    init(path: String = VibeNotchPaths.socket.path, idleLimit: TimeInterval = 5, deliver: @escaping ([AgentEvent]) -> Void) {
+        self.path = path
+        self.idleLimit = idleLimit
+        self.deliver = deliver
+    }
 
     func start() {
         queue.async { self.open() }
@@ -24,7 +30,6 @@ final class EventServer {
 
     private func open() {
         VibeNotchPaths.ensureSupportDirectory()
-        let path = VibeNotchPaths.socket.path
         unlink(path)
         let fd = socket(AF_UNIX, SOCK_STREAM, 0)
         guard fd >= 0 else { return }
@@ -65,16 +70,10 @@ final class EventServer {
             src.setCancelHandler { close(c) }
             clients[c] = (src, Data())
             src.resume()
-            // Clients that never close get dropped after 5 s (90 s if they wait for an answer).
-            queue.asyncAfter(deadline: .now() + 5) { [weak self, weak src] in
-                guard let self, let src, let cur = self.clients[c], cur.0 === src else { return }
-                if self.waiting.values.contains(c) {
-                    self.queue.asyncAfter(deadline: .now() + 85) { [weak self, weak src] in
-                        guard let self, let src, let cur = self.clients[c], cur.0 === src else { return }
-                        self.drop(c)
-                    }
-                    return
-                }
+            // Clients that never close get dropped, but not one that waits for an answer: it gets one, or
+            // closes itself.
+            queue.asyncAfter(deadline: .now() + idleLimit) { [weak self, weak src] in
+                guard let self, let src, let cur = self.clients[c], cur.0 === src, !self.waiting.values.contains(c) else { return }
                 self.drop(c)
             }
         }

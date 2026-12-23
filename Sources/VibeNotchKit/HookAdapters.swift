@@ -87,6 +87,29 @@ public enum HookAdapters {
         }
     }
 
+    /// Claude Code asks for a permission in its own dialog (the desktop app) or prompt (a terminal) while the
+    /// hook waits, and takes whichever answer comes first. Elsewhere (`claude -p` in a script) nobody would be
+    /// asked, and the hook would only hold the run up.
+    public static func canAnswer(entrypoint: String?) -> Bool { entrypoint == "claude-desktop" || entrypoint == "cli" }
+
+    /// What the hook prints for an answer from the notch; nil decides nothing.
+    public static func permissionOutput(_ answer: String?, to request: [String: Any]) -> String? {
+        var decision: [String: Any]
+        switch answer {
+        case "allow":
+            decision = ["behavior": "allow"]
+            // A plan is approved only with its input handed back; other tools keep theirs (one that must be
+            // allowed in the app itself would fail with it, instead of still asking there).
+            if request["tool_name"] as? String == "ExitPlanMode" { decision["updatedInput"] = request["tool_input"] ?? [String: Any]() }
+        case "deny":
+            decision = ["behavior": "deny", "message": "Denied by the user from the VibeNotch notch."]
+        default:
+            return nil
+        }
+        let output = ["hookSpecificOutput": ["hookEventName": "PermissionRequest", "decision": decision] as [String: Any]]
+        return (try? JSONSerialization.data(withJSONObject: output, options: .sortedKeys)).map { String(decoding: $0, as: UTF8.self) }
+    }
+
     /// `AskUserQuestion`: the first question (and "+N" for the others).
     static func question(_ e: AgentEvent, _ tool: String, _ input: Any?) -> AgentEvent? {
         guard tool == "AskUserQuestion" else { return nil }

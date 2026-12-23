@@ -354,7 +354,7 @@ final class SessionStore {
         case .sessionStart, .heartbeat, .sessionEnd: break
         case .turnStart: turnStarted(s, e, at: ts, replay: replay, real: real)
         case .toolStart: toolStarted(s, e, at: ts, replay: replay)
-        case .toolEnd: toolEnded(s, e, at: ts, replay: replay)
+        case .toolEnd: toolEnded(s, e, at: ts, replay: replay, real: real)
         case .permissionRequest, .inputRequest: asked(s, e, at: ts, replay: replay)
         case .turnEnd: turnEnded(s, e, at: ts, replay: replay, real: real)
         case .taskEnd: if let t = e.task { taskEnded(s, id: t.id, replay: replay) }
@@ -376,6 +376,7 @@ final class SessionStore {
         // Woken by its timer (or the user wrote first): a turn of its own, timed from now.
         if s.wakeAt != nil { s.wakeAt = nil; s.wakeEvery = nil; if s.status == .background { s.turnStartedAt = ts } }
         if s.firstPrompt == nil, let m = e.message, !m.isEmpty { s.firstPrompt = m }
+        if real, staysHeld(s) { return }
         setStatus(s, .working, at: ts, replay: replay)
     }
 
@@ -396,11 +397,30 @@ final class SessionStore {
         // A tool record written just before a permission prompt must not hide the prompt, and one older
         // than the turn's end (read after the registry said "idle", e.g. a stopped turn) does not reopen it.
         if s.status == .working || (s.status != .waiting && ts > s.statusSince) { setStatus(s, .working, at: ts, replay: replay) }
+        if let name = e.tool?.name, Self.asksInItsApp(name) {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self, weak s] in
+                if let self, let s { self.waitInItsApp(s, tool: name) }
+            }
+        }
     }
 
-    private func toolEnded(_ s: AgentSession, _ e: AgentEvent, at ts: Date, replay: Bool) {
+    /// Claude desktop's own tools that ask the user for access (to an app, the screen, a site) in the app's
+    /// dialog: to Claude Code they are tools at work, so no hook says that the chat waits.
+    static func asksInItsApp(_ tool: String) -> Bool {
+        tool.hasPrefix("mcp__") && ["request_access", "request_full_control"].contains(tool.components(separatedBy: "__").last)
+    }
+
+    /// Given before, the access comes at once; a call that goes on is a dialog that waits for the user.
+    func waitInItsApp(_ s: AgentSession, tool: String, now: Date = Date()) {
+        guard s.status == .working, let call = s.call, call.name == tool, s.tool == call.tool else { return }
+        setStatus(s, .waiting, at: now, replay: false)
+    }
+
+    private func toolEnded(_ s: AgentSession, _ e: AgentEvent, at ts: Date, replay: Bool, real: Bool) {
         if let t = e.task { taskStarted(s, t, at: ts, replay: replay) }
         if s.tool != nil { s.tool = nil }
+        if real, staysHeld(s) { return }
+        // A tool record written before a question or a request answers nothing.
         if s.status == .waiting ? ts >= s.statusSince : s.status != .idle || ts > s.statusSince { setStatus(s, .working, at: ts, replay: replay) }
     }
 
@@ -415,16 +435,16 @@ final class SessionStore {
         }
         // The generic notification that follows a question is not a permission request.
         if e.kind == .permissionRequest, !(s.question != nil && e.tool == nil && s.status == .waiting) {
-            // A new request (another hook waiting): the old one is let go and its details do not carry
-            // over, so an answer always goes to what is shown.
-            if let r = e.replyId, let old = s.permission?.replyId, old != r { onReleasePermission?(old); s.permission = nil }
+            // A new request (another hook waiting): the old one's details do not carry over, so an answer
+            // always goes to what is shown. The old one may still be open too: it is next.
+            if let r = e.replyId, let old = s.permission, let id = old.replyId, id != r { s.heldPermissions.append(old); s.permission = nil }
             // The later "permission_prompt" notification carries no detail: keep what the hook sent.
             var p = s.permission ?? Permission()
             if let t = e.tool?.summary { p.tool = t }
             if let n = e.tool?.name { p.name = n }
             if let d = e.detail { p.detail = d }
             if let r = e.replyId { p.replyId = r }
-            if s.permission != p { s.permission = p }
+            if s.permission != p, p != Permission() { s.permission = p }
         }
         setStatus(s, .waiting, at: ts, replay: replay)
     }
@@ -483,7 +503,8 @@ final class SessionStore {
         guard old != new else { return }
         if ts < s.statusSince.addingTimeInterval(-1) { return }  // out-of-order event
         if old == .waiting {
-            if let id = s.permission?.replyId { onReleasePermission?(id) }
+            for id in (s.heldPermissions + [s.permission].compactMap { $0 }).compactMap(\.replyId) { onReleasePermission?(id) }
+            s.heldPermissions = []
             s.permission = nil
             if s.question != nil { s.question = nil }
             onResolved?(s.key)

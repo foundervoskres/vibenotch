@@ -38,9 +38,9 @@ import VibeNotchKit
         #expect(s.status == .idle)
     }
 
-    /// A second request while the first is shown (parallel subagents): the first hook is let go and the
-    /// row shows only the second, so "Allow" answers what is on screen.
-    @Test func aNewRequestReplacesTheOldOne() {
+    /// A second request while the first is shown (parallel subagents): the row shows only the second, so
+    /// "Allow" answers what is on screen; the first is held for later.
+    @Test func aNewRequestComesFirst() {
         let store = SessionStore()
         store.runningAgents = ["claude-code"]
         var released: [String] = []
@@ -55,7 +55,7 @@ import VibeNotchKit
         b.replyId = "r2"
         store.apply(b)
         let s = store.sessions["claude-code:s1"]!
-        #expect(released == ["r1"])
+        #expect(released.isEmpty && s.heldPermissions.map(\.replyId) == ["r1"])
         #expect(s.permission?.replyId == "r2")
         #expect(s.permission?.detail == nil)
         #expect(s.permission?.tool == "x.y")

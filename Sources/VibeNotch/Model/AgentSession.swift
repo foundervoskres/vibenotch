@@ -49,6 +49,9 @@ final class AgentSession: Identifiable {
     var parentHostId: String?
     /// The pending permission request: what is asked, and (when the agent's hook is waiting) how to answer it.
     var permission: Permission?
+    /// Earlier requests still held (tools called at once ask at once), oldest first: each is shown once the
+    /// one in front of it is answered.
+    @ObservationIgnored var heldPermissions: [Permission] = []
     /// From the agent's app (read-only): chat title, read state, archive, star.
     var appTitle: String?
     var appUnread: Bool?
@@ -166,8 +169,8 @@ struct Island: Identifiable, Equatable {
     var subtitle: String?
     /// What it says, under the title: the first line of the answer, what broke.
     var text: String? = nil
-    /// Every event lives seven seconds (slower while pointed at); a permission request answered in the
-    /// notch, as long as its hook waits for the answer.
+    /// Every event lives seven seconds (slower while pointed at); a permission request that can be answered
+    /// here, about a minute (its row keeps the buttons as long as its hook waits).
     var duration: TimeInterval = 7
     /// For permission and question events: the chat, so the island can show the request and its buttons.
     var sessionKey: String?

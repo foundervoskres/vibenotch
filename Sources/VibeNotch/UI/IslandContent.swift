@@ -22,7 +22,7 @@ struct IslandContent: View {
                     .background(GeometryReader { g in Color.clear.preference(key: IslandHeightKey.self, value: g.size.height) })
             } else if let i = ui.island {
                 let session = i.sessionKey.flatMap { model.store.session($0) }
-                let permission = i.kind == .permission ? session?.permission : nil
+                let permission = i.kind == .permission ? session?.request : nil
                 let question = i.kind == .question ? session?.question : nil
                 let reading = ui.islandClock?.hovered == true
                 // Centred under the notch: what happened and in which chat, what it says, then the
