@@ -271,8 +271,12 @@ import VibeNotchKit
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("vn-ldb-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: dir) }
-        try Data(table(seq: 5, value: "table", snappy: true)).write(to: dir.appendingPathComponent("000010.ldb"))
+        let whole = Data(table(seq: 5, value: "table", snappy: true))
         let reader = LevelDBValue(dir: dir.path, keySuffix: "epitaxy-unread-v1")
+        // Read half written, a table is read again once it is whole.
+        try whole.prefix(whole.count / 2).write(to: dir.appendingPathComponent("000010.ldb"))
+        #expect(reader.read() == nil)
+        try whole.write(to: dir.appendingPathComponent("000010.ldb"))
         #expect(reader.read() == [1] + Array("table".utf8))
         try Data(logRecord(seq: 40, value: "log")).write(to: dir.appendingPathComponent("000011.log"))
         #expect(reader.read() == [1] + Array("log".utf8))

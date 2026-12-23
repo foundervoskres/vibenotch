@@ -24,6 +24,8 @@ final class LevelDBValue {
         for n in names where n.hasSuffix(".ldb") || n.hasSuffix(".sst") {
             if tables[n] == nil {
                 let data = FileManager.default.contents(atPath: dir + "/" + n).map { [UInt8]($0) } ?? []
+                // Read while it is being written, its end is not there yet: again next time.
+                guard data.suffix(8).elementsEqual(Self.end) else { continue }
                 tables[n] = .some(Self.table(data, key))
             }
             take(tables[n] ?? nil)
@@ -34,6 +36,9 @@ final class LevelDBValue {
         }
         return best?.value
     }
+
+    /// The last bytes of every finished table.
+    private static let end: [UInt8] = [0x57, 0xfb, 0x80, 0x8b, 0x24, 0x75, 0x47, 0xdb]
 
     // MARK: Write-ahead log: 32 KB blocks of records (crc 4, length 2, type 1) carrying write batches.
 
