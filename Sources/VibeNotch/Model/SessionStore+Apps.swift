@@ -47,7 +47,7 @@ extension SessionStore {
         if s.scheduledTask != st.scheduledTaskId { s.scheduledTask = st.scheduledTaskId }
         let needs = st.outcome.flatMap { $0.needsYou ? $0.text : nil }
         if s.needsYou != needs { s.needsYou = needs }
-        if s.parentHostId == nil, let p = st.parentHostId { s.parentHostId = p }
+        if s.parentHostId != st.parentHostId { s.parentHostId = st.parentHostId }
         // The app's own record of the last turn: a chat whose history VibeNotch did not read (started
         // earlier, VibeNotch restarted) still appears and leaves on time.
         if let e = st.turnEndedAt, e > (s.turnEndedAt ?? .distantPast), s.status != .working, s.status != .waiting {
@@ -193,7 +193,6 @@ extension SessionStore {
         var pid: Int32
         var sessionId: String
         var hostId: String?
-        var parentHostId: String?
         var cwd: String?
         var name: String?
         var status: String?
@@ -215,7 +214,6 @@ extension SessionStore {
             if let s = sessions[key], let h = r.hostId, s.hostId != h { s.hostId = h }
             // Every chat of Claude desktop names its desktop chat; one that names none runs in a terminal.
             if let s = sessions[key], s.inTerminal != (r.hostId == nil) { s.inTerminal = r.hostId == nil }
-            if let s = sessions[key], s.parentHostId != r.parentHostId { s.parentHostId = r.parentHostId }
             let prev = registryStatus[key]
             if let st = r.status, st != prev {
                 registryStatus[key] = st

@@ -161,7 +161,7 @@ final class QARun {
         let sid = "qa-perm-claude"
         var released = 0.0
         func registry(_ status: String) {
-            store.applyRegistry([.init(pid: getpid(), sessionId: sid, hostId: "local_qa", parentHostId: nil, cwd: "/tmp/qa-project",
+            store.applyRegistry([.init(pid: getpid(), sessionId: sid, hostId: "local_qa", cwd: "/tmp/qa-project",
                                        name: nil, status: status, updatedAt: Date())], replay: false)
         }
         let r = await permission(sid, "QA: permission, answered in Claude", command: "ls build") { _ in

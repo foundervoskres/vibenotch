@@ -67,8 +67,7 @@ final class ClaudeSource {
             }
             guard kill(pid, 0) == 0 || errno == EPERM else { continue }
             let ms = (j["statusUpdatedAt"] as? NSNumber) ?? (j["updatedAt"] as? NSNumber) ?? (j["startedAt"] as? NSNumber)
-            let host = j["hostSessionId"] as? String
-            entries.append(.init(pid: pid, sessionId: sid, hostId: host, parentHostId: host.flatMap(parentHostId),
+            entries.append(.init(pid: pid, sessionId: sid, hostId: j["hostSessionId"] as? String,
                                  cwd: j["cwd"] as? String, name: j["name"] as? String,
                                  status: j["status"] as? String,
                                  updatedAt: ms.map { Date(timeIntervalSince1970: $0.doubleValue / 1000) } ?? Date()))
@@ -79,28 +78,6 @@ final class ClaudeSource {
             deliverRegistry(entries, replay)
         }
         return entries
-    }
-
-    // MARK: Nesting (Claude desktop)
-
-    private var parentCache: [String: String?] = [:]
-
-    /// Claude desktop records side sessions as `spawnedFrom.sessionId` (the parent's `local_…` id)
-    /// in `~/Library/Application Support/Claude/claude-code-sessions/<…>/<…>/<local id>.json`. Read-only, cached.
-    private func parentHostId(_ host: String) -> String? {
-        if let cached = parentCache[host] { return cached }
-        let fm = FileManager.default
-        let root = VibeNotchPaths.home.appendingPathComponent("Library/Application Support/Claude/claude-code-sessions").path
-        for a in (try? fm.contentsOfDirectory(atPath: root)) ?? [] {
-            for b in (try? fm.contentsOfDirectory(atPath: root + "/" + a)) ?? [] {
-                let path = "\(root)/\(a)/\(b)/\(host).json"
-                guard let data = fm.contents(atPath: path) else { continue }
-                let parent = ((JSONLine.object(data)?["spawnedFrom"] as? [String: Any])?["sessionId"] as? String)
-                parentCache[host] = .some(parent)
-                return parent
-            }
-        }
-        return nil  // not written yet: try again on the next registry change
     }
 
     // MARK: Transcripts

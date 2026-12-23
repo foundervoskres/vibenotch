@@ -182,6 +182,8 @@ final class ClaudeChatStateSource {
         // nothing of this one.
         let summary = j["postTurnSummary"] as? [String: Any]
         let current = summary?["summarizes_uuid"] as? String == j["lastAssistantUuid"] as? String
+        // The chat it was started from; one moved out of it ("to top level") keeps the record and is marked detached.
+        let parent = j["lineageDetached"] as? Bool == true ? nil : j["spawnedFrom"] as? [String: Any]
         return AppChatState(agent: AgentInfo.claude, sessionId: sid,
                             title: (j["title"] as? String).flatMap { $0.isEmpty ? nil : $0 },
                             unread: unread,
@@ -189,7 +191,7 @@ final class ClaudeChatStateSource {
                             starred: j["isStarred"] as? Bool,
                             focusedAt: date("lastFocusedAt"),
                             hostId: j["sessionId"] as? String,
-                            parentHostId: (j["spawnedFrom"] as? [String: Any])?["sessionId"] as? String,
+                            parentHostId: parent?["sessionId"] as? String,
                             priorSessionIds: j["priorCliSessionIds"] as? [String] ?? [],
                             cwd: j["cwd"] as? String,
                             turnEndedAt: date("lastTurnEdgeAt"),

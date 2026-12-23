@@ -50,6 +50,26 @@ import VibeNotchKit
         #expect(store.rows.first?.subtree == .working)
     }
 
+    /// Moved out of its parent in Claude ("to top level"): a chat of its own at once, and it stays one when
+    /// Claude's list of processes changes.
+    @Test func aDetachedChatLeavesItsParent() {
+        let store = store(steps: 0)
+        func record(_ detached: String) -> AppChatState {
+            let now = Date().timeIntervalSince1970 * 1000
+            return ClaudeChatStateSource.state(Data("""
+            {"cliSessionId":"side","sessionId":"local_side","title":"Side session","lastTurnEdgeAt":\(now),"lastFocusedAt":0,
+             "spawnedFrom":{"sessionId":"local_parent"}\(detached)}
+            """.utf8))!
+        }
+        func side() -> Int? { store.rows.first { $0.id == "claude-code:side" }?.depth }
+        store.applyAppStates([record("")])
+        #expect(side() == 1)
+        store.applyAppStates([record(#","lineageDetached":true,"lineageDetachedBy":"user""#)])
+        #expect(side() == 0)
+        store.applyRegistry([.init(pid: 4242, sessionId: "side", hostId: "local_side", status: "idle", updatedAt: Date())], replay: false)
+        #expect(side() == 0)
+    }
+
     /// One continuous line per parent: every row under it but the last goes on ("├"), the last ends it ("└").
     @Test func onlyTheLastRowEndsTheLine() {
         let rows = store(steps: 2, tasks: ["npm test"]).rows

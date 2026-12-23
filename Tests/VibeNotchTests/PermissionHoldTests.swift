@@ -41,7 +41,7 @@ struct PermissionHoldTests {
         e.replyId = "r1"
         store.apply(e)
         func registry(_ status: String, _ t: Double) {
-            store.applyRegistry([.init(pid: 1, sessionId: "a", hostId: "local_a", parentHostId: nil, cwd: "/p", name: nil,
+            store.applyRegistry([.init(pid: 1, sessionId: "a", hostId: "local_a", cwd: "/p", name: nil,
                                        status: status, updatedAt: Date().addingTimeInterval(t))], replay: false)
         }
         registry("waiting", 0.1)
