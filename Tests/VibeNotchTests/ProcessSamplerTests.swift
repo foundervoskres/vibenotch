@@ -113,6 +113,8 @@ import Testing
         let other = "/Users/u/Library/Application Support/Figma/FigmaAgent.app/Contents/MacOS/figma_agent"
         #expect(ProcessSampler.app(path: other, installed: installed)! == ("FigmaAgent", "/Users/u/Library/Application Support/Figma/FigmaAgent.app"))
         #expect(ProcessSampler.app(path: "/usr/bin/node", installed: installed) == nil)
+        // In a terminal its file is named after the version.
+        #expect(ProcessSampler.app(path: "/Users/u/.local/share/claude/versions/2.1.300", installed: installed)! == ("Claude Code", nil))
     }
 }
 

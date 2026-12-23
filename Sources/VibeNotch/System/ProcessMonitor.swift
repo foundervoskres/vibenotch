@@ -260,13 +260,15 @@ final class ProcessSampler: @unchecked Sendable {
 
     /// The app an executable belongs to: one an app keeps in its Application Support folder (Claude's
     /// agents: `…/Application Support/Claude/claude-code/…/claude.app`) is that app's, when it is in
-    /// /Applications; else the outermost app bundle it lives in.
+    /// /Applications; Claude Code in a terminal (its file is named after the version); else the outermost app
+    /// bundle it lives in.
     static func app(path: String, installed: (String) -> Bool = { FileManager.default.fileExists(atPath: $0) }) -> (name: String, app: String?)? {
         if let r = path.range(of: "/Library/Application Support/") {
             let folder = String(path[r.upperBound...].prefix { $0 != "/" })
             let bundle = "/Applications/\(folder).app"
             if !folder.isEmpty, installed(bundle) { return (folder, bundle) }
         }
+        if path.contains("/claude/versions/") { return ("Claude Code", nil) }
         guard let r = path.range(of: ".app/") else { return nil }
         let bundle = String(path[..<r.lowerBound]) + ".app"
         let app = URL(fileURLWithPath: bundle).deletingPathExtension().lastPathComponent
