@@ -9,8 +9,6 @@ enum Metrics {
     static let rowSpacing: CGFloat = 4
     /// The "Earlier" line under the chats.
     static let earlierLine: CGFloat = 28
-    /// What it adds to the list when open: four chats and the top of a fifth, so it shows that there are more.
-    static let earlierHeight = 4 * (rowHeight + rowSpacing) + 24
     /// Extra room above a new group under a chat; its hairline sits in the middle of the gap.
     static let groupGap: CGFloat = 6
     static let maxRows = 6
@@ -33,28 +31,33 @@ struct SessionList: View {
         let rows = model.store.rows
         let earlier = model.store.earlier
         let open = model.ui.earlierOpen && !earlier.isEmpty
-        // Opened, "Earlier" makes the list taller, downwards: the chats above it stay where they are.
-        let most = Metrics.maxHeight + (earlier.isEmpty ? 0 : Metrics.rowSpacing + Metrics.earlierLine)
-            + (open ? Metrics.earlierHeight : 0)
+        // Opened, "Earlier" grows downwards into all the room there is: the chats above it stay where they are,
+        // as long as both fit.
+        let most = open ? room : Metrics.maxHeight + (earlier.isEmpty ? 0 : Metrics.rowSpacing + Metrics.earlierLine)
         ScrollViewReader { proxy in
-            UpTo(height: max(Metrics.minHeight, min(most, room))) {
-                ScrollView(.vertical, showsIndicators: false) {
-                    // The measuring twin lays out the same rows (never drawn), so permission details of any length fit.
-                    TimelineView(.periodic(from: .now, by: live ? 30 : 86400)) { ctx in
+            // The measuring twin lays out the same rows (never drawn), so permission details of any length fit.
+            TimelineView(.periodic(from: .now, by: live ? 30 : 86400)) { ctx in
+                ChatsAndEarlier(height: max(Metrics.minHeight, min(most, room))) {
+                    ScrollView(.vertical, showsIndicators: false) {
                         VStack(spacing: Metrics.rowSpacing) {
                             if rows.isEmpty { empty }
                             ForEach(rows) { r in RowView(row: r, model: model, live: live, now: ctx.date).transition(.opacity) }
-                            if !earlier.isEmpty { EarlierLine(model: model, live: live) }
-                            if open {
+                        }
+                    }
+                    .scrollBounceBehavior(.basedOnSize)
+                    if !earlier.isEmpty { EarlierLine(model: model, live: live) }
+                    if open {
+                        ScrollView(.vertical, showsIndicators: false) {
+                            VStack(spacing: Metrics.rowSpacing) {
                                 ForEach(earlier) { r in
-                                    RowView(row: r, model: model, live: live, now: ctx.date, earlier: true)
-                                        .id(r.id).transition(.opacity)
+                                    RowView(row: r, model: model, live: live, now: ctx.date, earlier: true).id(r.id).transition(.opacity)
                                 }
                             }
                         }
+                        .scrollBounceBehavior(.basedOnSize)
+                        .transition(.opacity)
                     }
                 }
-                .scrollBounceBehavior(.basedOnSize)
             }
             // Heights change with the state (one line for working, two otherwise): ease them with the panel's spring.
             .animation(live ? model.ui.spring : nil,
@@ -86,16 +89,36 @@ struct SessionList: View {
     }
 }
 
-/// As tall as its scroll view's content, up to a height; beyond it the content scrolls. One view either way: a
-/// list that grows past the limit is not built anew, so nothing in it blinks or jumps.
-private struct UpTo: Layout {
+/// The chats; under them, when there are any, the "Earlier" line and, opened, its chats. Each list is as tall as
+/// its content while everything fits the height. Beyond it the lists scroll, each on its own, and the line stays
+/// in sight: "Earlier" gets the room it needs, the chats give it up down to two rows. One view either way: a list
+/// that grows past the limit is not built anew, so nothing in it blinks or jumps.
+struct ChatsAndEarlier: Layout {
     let height: CGFloat
+
+    private func heights(_ subviews: Subviews, width: CGFloat?) -> [CGFloat] {
+        Self.fit(subviews.map { $0.sizeThatFits(.init(width: width, height: nil)).height }, in: height)
+    }
+    /// The heights of the chats, the line and its chats, from what each would take.
+    static func fit(_ full: [CGFloat], in height: CGFloat) -> [CGFloat] {
+        var h = full
+        let line = h.count > 1 ? h[1] + Metrics.rowSpacing : 0
+        let earlier = h.count > 2 ? h[2] + Metrics.rowSpacing : 0
+        h[0] = min(h[0], max(Metrics.minHeight, height - line - earlier))
+        if h.count > 2 { h[2] = max(0, min(h[2], height - line - h[0] - Metrics.rowSpacing)) }
+        return h
+    }
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let full = subviews[0].sizeThatFits(.init(width: proposal.width, height: nil))
-        return CGSize(width: proposal.width ?? full.width, height: min(full.height, height))
+        let h = heights(subviews, width: proposal.width)
+        let width = proposal.width ?? subviews.map { $0.sizeThatFits(.unspecified).width }.max() ?? 0
+        return CGSize(width: width, height: h.reduce(0, +) + CGFloat(h.count - 1) * Metrics.rowSpacing)
     }
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        subviews[0].place(at: bounds.origin, proposal: .init(bounds.size))
+        var y = bounds.minY
+        for (v, h) in zip(subviews, heights(subviews, width: bounds.width)) {
+            v.place(at: CGPoint(x: bounds.minX, y: y), proposal: .init(width: bounds.width, height: h))
+            y += h + Metrics.rowSpacing
+        }
     }
 }
 

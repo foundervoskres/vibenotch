@@ -152,6 +152,19 @@ import VibeNotchKit
         #expect(notice("completed").map(\.kind) == [.taskEnd, .turnStart])
     }
 
+    /// However many chats there are, the "Earlier" line is in sight; opened, its chats get the room.
+    @Test func theLineIsAlwaysInSight() {
+        let line = Metrics.earlierLine, gap = Metrics.rowSpacing
+        #expect(ChatsAndEarlier.fit([200], in: 600) == [200])
+        #expect(ChatsAndEarlier.fit([200, line, 300], in: 600) == [200, line, 300])
+        let closed = ChatsAndEarlier.fit([900, line], in: 400)
+        #expect(closed == [400 - line - gap, line])
+        let open = ChatsAndEarlier.fit([900, line, 900], in: 600)
+        #expect(open == [Metrics.minHeight, line, 600 - Metrics.minHeight - line - 2 * gap])
+        // A few earlier chats take only what they need.
+        #expect(ChatsAndEarlier.fit([900, line, 50], in: 600) == [600 - 50 - line - 2 * gap, line, 50])
+    }
+
     /// ↑↓ go on into the opened list, not into a closed one.
     @Test func arrowsReachTheOpenedList() {
         let store = store([state("fresh", hoursAgo: 0.1), state("old", hoursAgo: 5)])
