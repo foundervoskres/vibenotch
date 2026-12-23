@@ -21,6 +21,21 @@ import VibeNotchKit
         for _ in 0..<100 where !seen { try await Task.sleep(for: .milliseconds(50)) }
         #expect(seen && watcher != nil)
     }
+
+    /// `/clear` in a terminal starts a new chat in the same process: its end is the end of both.
+    @Test func bothChatsOfAProcessHearItsEnd() async throws {
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: "/bin/sleep")
+        p.arguments = ["30"]
+        try p.run()
+        let watcher = ProcessWatcher()
+        var ended: [String] = []
+        watcher.watch(pid: p.processIdentifier) { ended.append("a") }
+        watcher.watch(pid: p.processIdentifier) { ended.append("b") }
+        p.terminate()
+        for _ in 0..<100 where ended.count < 2 { try await Task.sleep(for: .milliseconds(50)) }
+        #expect(ended == ["a", "b"])
+    }
 }
 
 /// Nothing VibeNotch remembers grows over time.

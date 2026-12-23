@@ -134,15 +134,19 @@ final class TailReader {
 /// Watches process exit through kqueue (no polling).
 final class ProcessWatcher {
     private var sources: [Int32: DispatchSourceProcess] = [:]
+    /// One process may be the end of several chats (`/clear` in a terminal starts a new one in it).
+    private var exits: [Int32: [() -> Void]] = [:]
 
     func watch(pid: Int32, onExit: @escaping () -> Void) {
-        guard pid > 0, sources[pid] == nil else { return }
+        guard pid > 0 else { return }
         if kill(pid, 0) != 0 && errno == ESRCH { onExit(); return }
+        exits[pid, default: []].append(onExit)
+        guard sources[pid] == nil else { return }
         let src = DispatchSource.makeProcessSource(identifier: pid, eventMask: .exit, queue: .main)
         src.setEventHandler { [weak self] in
-            onExit()
-            self?.sources[pid]?.cancel()
-            self?.sources[pid] = nil
+            guard let self else { return }
+            sources.removeValue(forKey: pid)?.cancel()
+            for exit in exits.removeValue(forKey: pid) ?? [] { exit() }
         }
         sources[pid] = src
         src.resume()
