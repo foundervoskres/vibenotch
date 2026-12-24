@@ -132,26 +132,58 @@ struct PermissionHoldTests {
         #expect(s.status == .waiting && s.request?.detail == "https://example.com/r1" && s.request?.replyId == nil)
     }
 
-    /// Claude desktop asks for access to an app or a site in a dialog of its own, which no hook reports.
+    /// Claude desktop asks for access to an app or a site in a dialog of its own, which no hook reports. Claude
+    /// Code asks for a permission first, and the app gives it at once: the chat waits all the same, until that
+    /// call ends, whatever runs next to it.
     @Test func aDialogOfTheAppItselfIsAWait() {
         let store = SessionStore()
         store.runningAgents = [agent]
+        var shown = 0
+        store.onIsland = { _ in shown += 1 }
         func call(_ kind: AgentEvent.Kind, _ name: String) {
             var e = AgentEvent(agent: agent, session: "a", kind: kind, ts: Date(), cwd: "/p")
-            if kind == .toolStart { e.tool = .init(name: name, summary: name); e.detail = "Notes" }
+            e.tool = .init(name: name, summary: name)
+            if kind == .toolStart { e.detail = "Notes" }
             store.apply(e)
         }
-        #expect(SessionStore.asksInItsApp("mcp__computer-use__request_access") && !SessionStore.asksInItsApp("mcp__computer-use__app_click"))
         let tool = "mcp__computer-use__request_access"
+        registry(store, "busy")
         store.apply(AgentEvent(agent: agent, session: "a", kind: .turnStart, ts: Date().addingTimeInterval(-5), cwd: "/p"))
-        call(.toolStart, tool)
         let s = store.sessions["\(agent):a"]!
-        store.waitInItsApp(s, tool: tool)
-        #expect(s.status == .waiting && s.request?.name == tool && s.request?.detail == "Notes")
+        call(.toolStart, tool)
+        call(.toolStart, "Bash")
+        registry(store, "waiting")
+        #expect(s.status == .working)   // access given before comes at once: nothing flashes
+        registry(store, "busy")
+        store.waitInItsApp(s)
+        #expect(s.status == .waiting && s.request?.name == tool && s.request?.detail == "Notes" && shown == 1)
+        call(.toolEnd, "Bash")
+        registry(store, "waiting")
+        registry(store, "busy")
+        #expect(s.status == .waiting && s.request?.name == tool && shown == 1)
         call(.toolEnd, tool)
         #expect(s.status == .working)
-        store.waitInItsApp(s, tool: tool)   // given at once: over before anyone looked
+        store.waitInItsApp(s)   // over before anyone looked
         #expect(s.status == .working)
+        // Stopped with the dialog open: the next turn does not wait for it.
+        call(.toolStart, tool)
+        registry(store, "idle")
+        store.apply(AgentEvent(agent: agent, session: "a", kind: .turnStart, ts: Date(), cwd: "/p"))
+        store.waitInItsApp(s)
+        #expect(s.status == .working)
+    }
+
+    /// The end of such a call is told by its name: by the hook, and by the transcript (after a restart too).
+    @Test func theEndOfADialogNamesItsCall() {
+        let tool = "mcp__computer-use__request_access"
+        #expect(HookAdapters.asksInItsApp(tool) && !HookAdapters.asksInItsApp("mcp__computer-use__app_click"))
+        func hook(_ name: String) -> AgentEvent? { HookAdapters.claude(["session_id": "a", "hook_event_name": name, "tool_name": tool]) }
+        #expect(hook("PermissionRequest") == nil && hook("PostToolUse")?.tool?.name == tool)
+        let source = ClaudeSource(deliver: { _, _ in }, deliverRegistry: { _, _ in })
+        let call = #"{"isSidechain":false,"type":"assistant","message":{"role":"assistant","content":[{"type":"tool_use","id":"t1","name":"mcp__computer-use__request_access","input":{"reason":"Notes"}}]},"timestamp":"2026-01-01T00:00:00.000Z"}"#
+        let result = #"{"isSidechain":false,"type":"user","message":{"role":"user","content":[{"tool_use_id":"t1","type":"tool_result","content":"ok"}]},"timestamp":"2026-01-01T00:00:09.000Z"}"#
+        #expect(source.parse(Data(call.utf8), session: "a").first?.detail == "Notes")
+        #expect(source.parse(Data(result.utf8), session: "a").first?.tool?.name == tool)
     }
 
     /// What Claude Code gets back: a plan is approved only with its input, a tool of any other kind without.

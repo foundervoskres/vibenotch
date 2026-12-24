@@ -273,6 +273,8 @@ final class ClaudeSource {
 
     /// What background tool calls said they do (tool_use id → description), until their result names the task.
     private var backgroundCalls: [String: (description: String, type: String)] = [:]
+    /// Open calls that ask in the app's own dialog (tool_use id → tool): their result says which one ended.
+    private var dialogCalls: [String: String] = [:]
 
     /// Chats whose queue holds the notice of a command cut off with the previous process ("stopped"). Claude
     /// writes it when an old chat is merely opened, and takes it from the queue at once: no turn starts.
@@ -354,6 +356,7 @@ final class ClaudeSource {
             }
             let ts = JSONLine.date(JSONLine.stringValue(Self.timestampKey, in: line)) ?? Date()
             var e = AgentEvent(agent: AgentInfo.claude, session: session, kind: .toolEnd, ts: ts)
+            if let tool = dialogCalls.removeValue(forKey: callId) { e.tool = .init(name: tool, summary: tool) }
             // A background command or subagent: its result names the task.
             if let call = backgroundCalls.removeValue(forKey: callId) {
                 if call.type == "shell", let id = JSONLine.stringValue(Self.backgroundTaskKey, in: line) {
@@ -406,6 +409,7 @@ final class ClaudeSource {
                     if backgroundCalls.count > 200 { backgroundCalls.removeAll() }
                     backgroundCalls[id] = (String(text.prefix(120)), type)
                 }
+                if HookAdapters.asksInItsApp(name), let id = block["id"] as? String { dialogCalls[id] = name }
                 var e = AgentEvent(agent: agent, session: session, kind: .toolStart, ts: ts, cwd: cwd)
                 e.tool = .init(name: name, summary: ToolSummary.summarize(tool: name, input: input, cwd: cwd))
                 e.detail = ToolSummary.detail(tool: name, input: input)

@@ -402,35 +402,44 @@ final class SessionStore {
         // A tool record written just before a permission prompt must not hide the prompt, and one older
         // than the turn's end (read after the registry said "idle", e.g. a stopped turn) does not reopen it.
         if s.status == .working || (s.status != .waiting && ts > s.statusSince) { setStatus(s, .working, at: ts, replay: replay) }
-        if let name = e.tool?.name, Self.asksInItsApp(name) {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self, weak s] in
-                if let self, let s { self.waitInItsApp(s, tool: name) }
-            }
+        if let call = s.call, let name = e.tool?.name, HookAdapters.asksInItsApp(name), s.status == .working || s.status == .waiting {
+            s.dialog = call
+            watchDialog(s)
         }
     }
 
-    /// Claude desktop's own tools that ask the user for access (to an app, the screen, a site) in the app's
-    /// dialog: to Claude Code they are tools at work, so no hook says that the chat waits.
-    static func asksInItsApp(_ tool: String) -> Bool {
-        tool.hasPrefix("mcp__") && ["request_access", "request_full_control"].contains(tool.components(separatedBy: "__").last)
+    /// Given before, the access comes at once; a call that goes on is a dialog that waits for the user.
+    private func watchDialog(_ s: AgentSession) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self, weak s] in
+            if let self, let s { self.waitInItsApp(s) }
+        }
     }
 
-    /// Given before, the access comes at once; a call that goes on is a dialog that waits for the user.
-    func waitInItsApp(_ s: AgentSession, tool: String, now: Date = Date()) {
-        guard s.status == .working, let call = s.call, call.name == tool, s.tool == call.tool else { return }
+    func waitInItsApp(_ s: AgentSession, now: Date = Date()) {
+        guard s.status == .working, let dialog = s.dialog else { return }
+        s.permission = dialog
         setStatus(s, .waiting, at: now, replay: false)
     }
 
     private func toolEnded(_ s: AgentSession, _ e: AgentEvent, at ts: Date, replay: Bool, real: Bool) {
         if let t = e.task { taskStarted(s, t, at: ts, replay: replay) }
         if s.tool != nil { s.tool = nil }
+        if let dialog = s.dialog, dialog.name == e.tool?.name { s.dialog = nil }
         if real, staysHeld(s) { return }
+        // The app's dialog is still open: only its own call ends the wait, not another one next to it.
+        if let dialog = s.dialog, s.status == .waiting, s.question == nil, s.permission?.replyId == nil {
+            if s.permission != dialog { s.permission = dialog }
+            return
+        }
         // A tool record written before a question or a request answers nothing.
         if s.status == .waiting ? ts >= s.statusSince : s.status != .idle || ts > s.statusSince { setStatus(s, .working, at: ts, replay: replay) }
+        if s.dialog != nil { watchDialog(s) }
     }
 
     /// A permission request, or a question for the user.
     private func asked(_ s: AgentSession, _ e: AgentEvent, at ts: Date, replay: Bool) {
+        // The registry's word on the permission the app gives by itself: its dialog is seen by the call going on.
+        if s.dialog != nil, s.status == .working, e.tool == nil, e.ask == nil { return }
         if let t = e.tool { s.tool = t.summary }
         s.message = e.message
         // A question asked mid-turn (AskUserQuestion): answered in the app, so no permission to hold.
@@ -442,7 +451,10 @@ final class SessionStore {
         if e.kind == .permissionRequest, !(s.question != nil && e.tool == nil && s.status == .waiting) {
             // A new request (another hook waiting): the old one's details do not carry over, so an answer
             // always goes to what is shown. The old one may still be open too: it is next.
-            if let r = e.replyId, let old = s.permission, let id = old.replyId, id != r { s.heldPermissions.append(old); s.permission = nil }
+            if let r = e.replyId, let old = s.permission, old.replyId != r {
+                if old.replyId != nil { s.heldPermissions.append(old) }
+                if old.replyId != nil || old == s.dialog { s.permission = nil }
+            }
             // The later "permission_prompt" notification carries no detail: keep what the hook sent.
             var p = s.permission ?? Permission()
             if let t = e.tool?.summary { p.tool = t }
@@ -522,6 +534,8 @@ final class SessionStore {
         }
         if new == .working, old == .idle || old == .error || s.turnStartedAt == nil { s.turnStartedAt = ts }
         if new == .idle, let start = s.turnStartedAt { s.lastTurnDuration = ts.timeIntervalSince(start) }
+        // The turn is over, or another one begins: none of its dialogs is open.
+        if ![.working, .waiting].contains(old) || ![.working, .waiting].contains(new) { s.dialog = nil }
         // Background work outlives the turn; a new turn keeps it, the end of the process clears it.
         s.status = new
         s.statusSince = ts

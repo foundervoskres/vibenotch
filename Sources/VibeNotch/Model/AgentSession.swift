@@ -52,6 +52,8 @@ final class AgentSession: Identifiable {
     /// Earlier requests still held (tools called at once ask at once), oldest first: each is shown once the
     /// one in front of it is answered.
     @ObservationIgnored var heldPermissions: [Permission] = []
+    /// An open call that asks the user in the app's own dialog (access to an app): the chat waits until it ends.
+    @ObservationIgnored var dialog: Permission?
     /// From the agent's app (read-only): chat title, read state, archive, star.
     var appTitle: String?
     var appUnread: Bool?

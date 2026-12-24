@@ -29,6 +29,7 @@ public enum HookAdapters {
         case "PostToolUse", "PostToolUseFailure":
             guard j["agent_id"] == nil else { return nil }
             var e = ev(.toolEnd)
+            if let tool = j["tool_name"] as? String { e.tool = .init(name: tool, summary: tool) }
             if name == "PostToolUse" { e.task = claudeTask(j) }
             return e
         case "SubagentStop":
@@ -39,6 +40,8 @@ public enum HookAdapters {
         case "PermissionRequest":
             // A question is answered in the app, never with Allow / Deny: the chat just waits for the user.
             if let tool = j["tool_name"] as? String, let q = question(ev(.inputRequest), tool, j["tool_input"]) { return q }
+            // The app allows this by itself at once, to ask in its own dialog.
+            if let tool = j["tool_name"] as? String, asksInItsApp(tool) { return nil }
             var e = ev(.permissionRequest)
             if let tool = j["tool_name"] as? String {
                 let input = j["tool_input"] as? [String: Any]
@@ -108,6 +111,12 @@ public enum HookAdapters {
         }
         let output = ["hookSpecificOutput": ["hookEventName": "PermissionRequest", "decision": decision] as [String: Any]]
         return (try? JSONSerialization.data(withJSONObject: output, options: .sortedKeys)).map { String(decoding: $0, as: UTF8.self) }
+    }
+
+    /// Claude desktop's own tools that ask the user for access (to an app, the screen, a site) in the app's
+    /// dialog: to Claude Code they are tools at work, so no hook says that the chat waits.
+    public static func asksInItsApp(_ tool: String) -> Bool {
+        tool.hasPrefix("mcp__") && ["request_access", "request_full_control"].contains(tool.components(separatedBy: "__").last)
     }
 
     /// `AskUserQuestion`: the first question (and "+N" for the others).
