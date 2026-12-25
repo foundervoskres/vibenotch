@@ -90,6 +90,22 @@ public enum HookAdapters {
         }
     }
 
+    /// A script's run (`claude -p`, the SDK): nobody can open it or answer it, and the chat that started it shows
+    /// as working anyway. Started from a chat, it takes over the app's entrypoint, but Claude's registry names no
+    /// desktop chat for it.
+    public static func isScriptRun(entrypoint: String?, hostId: String?) -> Bool {
+        entrypoint?.hasPrefix("sdk-") == true || (entrypoint == "claude-desktop" && hostId == nil)
+    }
+
+    /// The same for the hook, from the environment Claude gives it: its registry entry, or else (none any more, at
+    /// the end) the entrypoint alone.
+    public static func isScriptRun(environment env: [String: String], sessions: URL = VibeNotchPaths.claudeHome.appendingPathComponent("sessions")) -> Bool {
+        let entry = env["CLAUDE_PID"].flatMap { try? Data(contentsOf: sessions.appendingPathComponent("\($0).json")) }
+            .flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
+        guard let entry, let entrypoint = entry["entrypoint"] as? String else { return env["CLAUDE_CODE_ENTRYPOINT"]?.hasPrefix("sdk-") == true }
+        return isScriptRun(entrypoint: entrypoint, hostId: entry["hostSessionId"] as? String)
+    }
+
     /// Claude Code asks for a permission in its own dialog (the desktop app) or prompt (a terminal) while the
     /// hook waits, and takes whichever answer comes first. Elsewhere (`claude -p` in a script) nobody would be
     /// asked, and the hook would only hold the run up.

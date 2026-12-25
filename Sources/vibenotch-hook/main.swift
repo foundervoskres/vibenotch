@@ -56,10 +56,11 @@ let mode = argv.count > 1 ? argv[1] : ""
 
 switch mode {
 case "claude":
-    guard let j = readJSONObject(), let e0 = HookAdapters.claude(j) else { break }
+    let env = ProcessInfo.processInfo.environment
+    guard let j = readJSONObject(), let e0 = HookAdapters.claude(j), !HookAdapters.isScriptRun(environment: env) else { break }
     var e = e0
     if (j["hook_event_name"] as? String) == "PermissionRequest", e.kind == .permissionRequest,
-       HookAdapters.canAnswer(entrypoint: ProcessInfo.processInfo.environment["CLAUDE_CODE_ENTRYPOINT"]) {
+       HookAdapters.canAnswer(entrypoint: env["CLAUDE_CODE_ENTRYPOINT"]) {
         // Ask VibeNotch; only an explicit click there produces a decision. Anything else: print
         // nothing, and the answer is given in Claude as usual.
         e.replyId = UUID().uuidString

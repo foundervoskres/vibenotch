@@ -57,7 +57,8 @@ final class ClaudeSource {
                 }
                 continue
             }
-            guard kill(pid, 0) == 0 || errno == EPERM else { continue }
+            guard kill(pid, 0) == 0 || errno == EPERM,
+                  !HookAdapters.isScriptRun(entrypoint: j["entrypoint"] as? String, hostId: j["hostSessionId"] as? String) else { continue }
             let ms = (j["statusUpdatedAt"] as? NSNumber) ?? (j["updatedAt"] as? NSNumber) ?? (j["startedAt"] as? NSNumber)
             entries.append(.init(pid: pid, sessionId: sid, hostId: j["hostSessionId"] as? String,
                                  cwd: j["cwd"] as? String, name: j["name"] as? String,
