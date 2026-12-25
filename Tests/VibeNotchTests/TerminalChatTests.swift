@@ -18,6 +18,24 @@ import VibeNotchKit
         #expect(Set(store.shown.map(\.key)) == ["claude-code:t1", "claude-code:d1"])
     }
 
+    /// Left in the terminal: Claude's end comes while its process still runs, and the chat goes with it, in
+    /// either order. A chat of the desktop app stays: only its process is gone.
+    @Test func aTerminalChatLeftIsGone() {
+        for endFirst in [true, false] {
+            let store = SessionStore()
+            store.runningAgents = ["claude-code"]
+            store.applyAppStates([AppChatState(agent: "claude-code", sessionId: "d1", title: "Chat")])
+            let terminal = SessionStore.RegistryEntry(pid: 4242, sessionId: "t1", status: "busy", updatedAt: Date())
+            let desktop = SessionStore.RegistryEntry(pid: 4243, sessionId: "d1", hostId: "local_d1", status: "busy", updatedAt: Date())
+            store.applyRegistry([terminal, desktop], replay: false)
+            for id in ["t1", "d1"] { store.apply(AgentEvent(agent: "claude-code", session: id, kind: .turnEnd, ts: Date())) }
+            if !endFirst { store.applyRegistry([], replay: false) }
+            for id in ["t1", "d1"] { store.apply(AgentEvent(agent: "claude-code", session: id, kind: .sessionEnd, ts: Date())) }
+            if endFirst { store.applyRegistry([], replay: false) }
+            #expect(store.sessions.keys.sorted() == ["claude-code:d1"])
+        }
+    }
+
     /// `claude -p` and the SDK get no row, also started from a chat, whose entrypoint they take over; every chat a
     /// person opened does, in the app, a terminal or an editor.
     @Test func aScriptsRunIsNoChat() throws {

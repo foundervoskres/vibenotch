@@ -313,7 +313,9 @@ final class SessionStore {
         let key = "\(e.agent):\(e.session)"
         if e.kind == .sessionEnd {
             // A chat the app lists stays, with its answer: only its process is gone.
-            if let s = sessions[key], !s.live, appStates[key] == nil { sessions[key] = nil }
+            if let s = sessions[key], appStates[key] == nil {
+                if s.live { s.over = true } else { sessions[key] = nil }
+            }
             return
         }
         if sessions[key] == nil, e.kind == .heartbeat { return }

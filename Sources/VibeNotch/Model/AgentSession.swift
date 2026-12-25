@@ -40,6 +40,8 @@ final class AgentSession: Identifiable {
     var pid: Int32?
     /// Backed by a live registry entry or process.
     var live = false
+    /// Its end was told while its process still ran (the hook comes first): with the process, the chat goes.
+    @ObservationIgnored var over = false
     /// Claude Code in a terminal (its registry entry names no desktop chat): shown whether or not the
     /// desktop app is open.
     var inTerminal = false

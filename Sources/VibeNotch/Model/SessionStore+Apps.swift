@@ -262,13 +262,14 @@ extension SessionStore {
         ended(s)
     }
 
-    /// The chat's process is gone. The chat itself stays (an unread answer must still be seen);
-    /// a turn that was running cannot go on.
+    /// The chat's process is gone. The chat itself stays (an unread answer must still be seen), unless the user
+    /// left it in a terminal: there is nothing to go back to. A turn that was running cannot go on.
     private func ended(_ s: AgentSession) {
         s.live = false
         if !s.tasks.isEmpty { s.tasks = [] }
         if s.wakeAt != nil { s.wakeAt = nil; s.wakeEvery = nil }   // its timers went with the process
         if s.status == .working || s.status == .waiting || s.status == .background { setStatus(s, .idle, at: Date(), replay: true) }
+        if s.over, appStates[s.key] == nil { sessions[s.key] = nil }
     }
 
     // MARK: Permissions
