@@ -78,6 +78,7 @@ struct ScheduleRow: View {
                             if open {
                                 ForEach(Array(runs.enumerated()), id: \.element.id) { i, r in
                                     RunLine(run: r, last: i == runs.count - 1, model: model, now: now)
+                                        .clearOfTheFade(r.id)
                                         .transition(.opacity)
                                 }
                             }
@@ -86,13 +87,13 @@ struct ScheduleRow: View {
                     Group {
                         if Self.listHeight(model) > Self.maxHeight {
                             ScrollViewReader { proxy in
-                                ScrollView { list }.scrollIndicators(.never).frame(height: Self.maxHeight)
+                                ScrollView { list.fadesWhereItScrolls() }.scrollIndicators(.never).frame(height: Self.maxHeight)
                                     // A task opened near the bottom: its runs come into view, not under the edge.
                                     .onChange(of: ui.openTasks) { old, new in
                                         guard let id = new.subtracting(old).first,
                                               let last = store.runs(of: id, limit: Self.runLimit).last else { return }
                                         // Once the new rows are laid out: before, it would stop short of them.
-                                        DispatchQueue.main.async { withAnimation(ui.spring) { proxy.scrollTo(last.id) } }
+                                        DispatchQueue.main.async { withAnimation(ui.spring) { proxy.scrollTo(ScrollFade.Row(id: last.id)) } }
                                     }
                             }
                         } else {

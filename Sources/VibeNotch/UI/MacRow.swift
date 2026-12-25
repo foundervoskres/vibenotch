@@ -136,7 +136,7 @@ struct MacRow: View {
                     title(L.t("mac.ports"))
                     let list = VStack(spacing: 2) { ForEach(ports) { PortLine(port: $0, ports: model.ports) } }
                     if ports.count > Self.maxPortRows {
-                        ScrollView { list }.scrollIndicators(.never)
+                        ScrollView { list.fadesWhereItScrolls() }.scrollIndicators(.never)
                             .frame(height: CGFloat(Self.maxPortRows) * Self.portRow + CGFloat(Self.maxPortRows - 1) * 2)
                     } else {
                         list

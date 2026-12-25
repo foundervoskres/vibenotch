@@ -43,6 +43,7 @@ struct SessionList: View {
                             if rows.isEmpty { empty }
                             ForEach(rows) { r in RowView(row: r, model: model, live: live, now: ctx.date).transition(.opacity) }
                         }
+                        .fadesWhereItScrolls()
                     }
                     .scrollBounceBehavior(.basedOnSize)
                     if !earlier.isEmpty { EarlierLine(model: model, live: live) }
@@ -53,6 +54,7 @@ struct SessionList: View {
                                     RowView(row: r, model: model, live: live, now: ctx.date, earlier: true).id(r.id).transition(.opacity)
                                 }
                             }
+                            .fadesWhereItScrolls()
                         }
                         .scrollBounceBehavior(.basedOnSize)
                         .transition(.opacity)
@@ -66,7 +68,7 @@ struct SessionList: View {
             .onChange(of: model.ui.selected) { _, key in
                 // Only a choice made with the keys scrolls: a row under the pointer must not slide away.
                 if live, model.ui.pinned, let key, NSApp.currentEvent?.type == .keyDown {
-                    withAnimation(model.ui.spring) { proxy.scrollTo(key) }
+                    withAnimation(model.ui.spring) { proxy.scrollTo(ScrollFade.Row(id: key)) }
                 }
             }
         }
@@ -170,6 +172,7 @@ private struct RowView: View {
                         .offset(y: (Metrics.groupGap - Metrics.rowSpacing) / 2)
                 }
             }
+            .clearOfTheFade(row.id)
     }
 
     @ViewBuilder private var content: some View {
