@@ -280,7 +280,8 @@ struct SessionRow: View {
     var live = true
     /// From the list's single shared ticker (every 30 s).
     var now = Date()
-    /// One of the chats that left the list: plain whatever its state, and no × (it is hidden already) but ↩ (put back).
+    /// One of the chats that left the list: plain whatever its state, and no × (it is hidden already) but ↩ (put back)
+    /// and a bin (off this list too).
     var earlier = false
     // Plain State storage: the @State macro needs Xcode's SwiftUI macro plugin, which Command Line Tools lack.
     private let hover = State(initialValue: false)
@@ -373,14 +374,10 @@ struct SessionRow: View {
                         .opacity(hovering ? 0 : 1)
                     }
                     if hovering, earlier {
-                        Button { withAnimation(model.ui.spring) { store.keep(s) } } label: {
-                            Image(systemName: Self.keepIcon).font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.text)
-                                .frame(width: 26, height: 26)
-                                .hudFill(Circle(), primary: false, glass: model.ui.glass)
-                                .contentShape(Circle())
+                        HStack(spacing: 6) {
+                            roundButton(Self.keepIcon, "putBack") { store.keep(s) }
+                            roundButton("trash", "remove") { store.remove(s) }
                         }
-                        .buttonStyle(.plain)
-                        .help(L.t("putBack"))
                     }
                     if closable {
                         HStack(spacing: 2) {
@@ -442,6 +439,17 @@ struct SessionRow: View {
         }
         .onTapGesture { DeepLink.open(s) }
         .help(s.cwd.map { ToolSummary.relativePath($0, cwd: nil) } ?? "")
+    }
+
+    private func roundButton(_ icon: String, _ help: String, _ action: @escaping () -> Void) -> some View {
+        Button { withAnimation(model.ui.spring, action) } label: {
+            Image(systemName: icon).font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.text)
+                .frame(width: 26, height: 26)
+                .hudFill(Circle(), primary: false, glass: model.ui.glass)
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .help(L.t(help))
     }
 
     /// Keeps a chat in the list (puts it back, in "Earlier"), and marks a kept one.

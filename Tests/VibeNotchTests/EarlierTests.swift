@@ -19,6 +19,7 @@ import VibeNotchKit
         let store = SessionStore()
         store.hidden = [:]
         store.kept = [:]
+        store.removed = [:]
         store.runningAgents = [agent]
         store.applyAppStates(states)
         return store
@@ -76,6 +77,27 @@ import VibeNotchKit
         store.markSeen(s)
         #expect(ids(store.shown) == ["fresh"])
         #expect(store.earlier.isEmpty)
+    }
+
+    /// Removed from "Earlier", with what stands under it: gone, also after a restart, until it goes on.
+    @Test func aRemovedChatIsGoneUntilItGoesOn() {
+        var sub = state("sub", hoursAgo: 3); sub.parentHostId = "local_late"
+        let states = [state("late", hoursAgo: 2), sub, state("other", hoursAgo: 4)]
+        let store = store(states)
+        defer { store.removed = [:] }
+        #expect(ids(store.earlier) == ["late", "sub", "other"])
+        store.remove(store.sessions["\(agent):late"]!)
+        #expect(ids(store.earlier) == ["other"] && store.shown.isEmpty)
+        let again = SessionStore()
+        again.runningAgents = [agent]
+        again.applyAppStates(states)
+        #expect(ids(again.earlier) == ["other"])
+        again.apply(AgentEvent(agent: agent, session: "late", kind: .turnStart, ts: Date().addingTimeInterval(1)))
+        #expect(ids(again.shown) == ["late"])
+        again.apply(AgentEvent(agent: agent, session: "late", kind: .turnEnd, ts: Date().addingTimeInterval(2)))
+        again.markSeen(again.sessions["\(agent):late"]!)
+        again.tick(now: Date().addingTimeInterval(3600))
+        #expect(ids(again.earlier) == ["late", "other"])
     }
 
     /// Put back from "Earlier": it stays however long it is quiet, also after a restart, until a new turn or ×.

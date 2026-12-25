@@ -17,11 +17,19 @@ final class SessionStore {
     var scheduledTasks: [ScheduledTask] = []
     var latestRuns: [String: String] = [:]
     /// Sessions hidden by the user, with the time they were hidden; kept across restarts for a day.
-    var hidden: [String: Date] = {
-        let raw = UserDefaults.standard.dictionary(forKey: Pref.hiddenChats) as? [String: Double] ?? [:]
-        return raw.mapValues { Date(timeIntervalSince1970: $0) }.filter { Date().timeIntervalSince($0.value) < 24 * 3600 }
-    }() {
+    var hidden: [String: Date] = SessionStore.savedToday(Pref.hiddenChats) {
         didSet { UserDefaults.standard.set(hidden.mapValues { $0.timeIntervalSince1970 }, forKey: Pref.hiddenChats) }
+    }
+
+    /// Chats the user took off "Earlier", with the time: gone from there until something new happens in them.
+    /// Kept across restarts for a day, as long as a chat stays there.
+    var removed: [String: Date] = SessionStore.savedToday(Pref.removedChats) {
+        didSet { UserDefaults.standard.set(removed.mapValues { $0.timeIntervalSince1970 }, forKey: Pref.removedChats) }
+    }
+
+    private static func savedToday(_ pref: String) -> [String: Date] {
+        let raw = UserDefaults.standard.dictionary(forKey: pref) as? [String: Double] ?? [:]
+        return raw.mapValues { Date(timeIntervalSince1970: $0) }.filter { Date().timeIntervalSince($0.value) < 24 * 3600 }
     }
 
     /// Chats the user keeps (in the list, or put back from "Earlier"), with the time: they stay in the list, read or not, until a new
@@ -247,14 +255,15 @@ final class SessionStore {
         s.scheduledTask.flatMap { latestRuns[$0] }.map { $0 != s.key } ?? false
     }
 
-    /// Chats of the last day that left the list — read and quiet, or hidden by the user — newest first, at most
-    /// twenty top-level ones. A sub-chat stands under its chat when that one is here too, always open; otherwise
-    /// on its own. Plain: they colour nothing and have no dot in the notch.
+    /// Chats of the last day that left the list — read and quiet, or hidden by the user, and not removed from here
+    /// since — newest first, at most twenty top-level ones. A sub-chat stands under its chat when that one is here
+    /// too, always open; otherwise on its own. Plain: they colour nothing and have no dot in the notch.
     var earlier: [Row] {
         let listed = Set(shown.map(\.key)), now = clock
         let list = sessions.values.filter { s in
             !listed.contains(s.key) && isShown(s) && !s.archived && !isOldRun(s)
                 && now.timeIntervalSince(s.lastActivityAt) < unreadLimit
+                && s.lastActivityAt > removed[s.key] ?? .distantPast
         }
         let keys = Set(list.map(\.key))
         var children: [String: [AgentSession]] = [:]

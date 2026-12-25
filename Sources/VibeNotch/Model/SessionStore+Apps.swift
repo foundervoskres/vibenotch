@@ -340,6 +340,14 @@ extension SessionStore {
         kept[s.key] = Date()
     }
 
+    /// Takes a chat off "Earlier", with the sub-chats under it there. The chat itself stays in its app.
+    func remove(_ s: AgentSession) {
+        let rows = earlier
+        guard let i = rows.firstIndex(where: { $0.session.key == s.key }) else { return }
+        let under = rows[(i + 1)...].prefix { $0.depth > rows[i].depth }
+        removed.merge(([rows[i]] + under).map { ($0.session.key, Date()) }) { $1 }
+    }
+
     func unkeep(_ s: AgentSession) { if kept[s.key] != nil { kept[s.key] = nil } }
 
     // MARK: Housekeeping
@@ -357,6 +365,7 @@ extension SessionStore {
             if quiet > limit { sessions[key] = nil }
         }
         for (k, t) in hidden where now.timeIntervalSince(t) > 24 * 3600 { hidden[k] = nil }
+        for (k, t) in removed where now.timeIntervalSince(t) > 24 * 3600 { removed[k] = nil }
         // Kept, then deleted in the app.
         for (k, t) in kept where sessions[k] == nil && now.timeIntervalSince(t) > 30 * 24 * 3600 { kept[k] = nil }
         // Opened parents of chats that are gone: nothing is kept for ever.

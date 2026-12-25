@@ -162,7 +162,8 @@ A read chat leaves the list after half an hour (Settings → Chats). **Earlier**
 under the last chat, opens the ones of the last day that left, and those you hid;
 of a scheduled task, its latest run.
 ↩ on a read chat keeps it in the list until you reply or hide it; in Earlier it
-puts the chat back.
+puts the chat back, and the bin takes it off Earlier (the chat itself stays in
+its app).
 
 ## Install
 

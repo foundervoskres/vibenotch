@@ -15,6 +15,7 @@ enum Pref {
     static let menuPinned = "menuPanelPinned"
     static let hiddenChats = "hiddenChats"
     static let keptChats = "keptChats"
+    static let removedChats = "removedChats"
     static let expandedParents = "expandedParents"
     /// The "hooks connected" event was shown once.
     static let autoHooksDone = "autoHooksDone"
